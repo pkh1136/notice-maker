@@ -4,101 +4,295 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<!-- 입력 내용이 밖으로 나가지 않도록 브라우저 차원에서 통신을 막습니다. 글꼴(jsdelivr)만 예외입니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src data:; base-uri 'none'; form-action 'none'">
 <title>안내 문안 생성기</title>
-<meta name="claude:search" content="이사회 자료 송부, 일정 확인, 방문 일정 등 업무용 한국어 메일과 문자 문안을 만드는 도구입니다. 날짜와 안건을 입력하면 요일을 붙인 정중한 문안이 완성되고, 복사해서 씁니다.">
+<meta name="description" content="이사회 자료 송부, 소집 통지, 일정 확인, 방문 일정 등 업무용 메일과 문자 문안을 만드는 도구입니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23d0190f'/%3E%3Cpath d='M9 10h14M9 16h14M9 22h8' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#17202e;--sub:#5d687a;--line:#dde1e8;--accent:#1d4e89;--soft:#e8eff8;--warn:#8a4b00;--warnbg:#fff3df}
-@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ecf3;--sub:#9aa5b8;--line:#2b3444;--accent:#8ab8f0;--soft:#1f2c40;--warn:#ffcc80;--warnbg:#3a2a10}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-main{max-width:1060px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:22px;margin:0}
-p.lead{margin:4px 0 16px;color:var(--sub)}
-input,textarea,select,button{font:inherit;color:inherit}
-input,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-textarea{resize:vertical}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px}
-button[aria-pressed=true],button.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root{
+  color-scheme:light;
+  --side:#1b4254;--side-ink:#fff;--side-sub:#b4cbd6;--side-hover:#28566b;
+  --panel:#fff;--desk:#e3ecf0;--sheet:#fff;--ink:#141a1d;--sub:#56646c;--line:#cfdae0;--field:#fff;
+  --act:#1b4254;--act-ink:#fff;--act-hover:#28566b;--soft:#e9f1f4;
+  --seal:#d0190f;--alert:#b3150c;--alert-bg:#fdeceb;--mark:#ffdf6b;
+  --shadow:0 1px 2px rgba(20,45,58,.1),0 12px 28px -12px rgba(20,45,58,.28);
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --side:#0b1419;--side-ink:#eef4f7;--side-sub:#93a9b4;--side-hover:#121f26;
+  --panel:#1a2a33;--desk:#0f171c;--sheet:#1b2930;--ink:#e9f0f3;--sub:#9fb1ba;--line:#2f424c;--field:#101a1f;
+  --act:#a9d3e6;--act-ink:#0d1d25;--act-hover:#c4e2ef;--soft:#263943;
+  --seal:#e2362b;--alert:#ff9a90;--alert-bg:#3b1d1b;--mark:#7a5f00;
+  --shadow:0 12px 28px -12px rgba(0,0,0,.6);
+}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+input,textarea,button{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+h1,h2,p,ul{margin:0}
+
+/* 틀 */
+.app{display:grid;grid-template-columns:236px minmax(340px,1fr) minmax(400px,1.2fr);height:100%}
+.side{background:var(--side);color:var(--side-ink);display:flex;flex-direction:column;padding:24px 0 16px;overflow-y:auto}
+.form{background:var(--panel);padding:32px 32px 48px;overflow-y:auto}
+.out{display:flex;flex-direction:column;overflow-y:auto;padding:32px 32px 0}
+
+/* 왼쪽 목록 */
+.brand{display:flex;align-items:center;gap:12px;padding:0 20px 24px}
+.brand h1{font-size:18px;line-height:1.3;font-weight:700}
+.seal{flex:none;width:44px;height:44px;border-radius:5px;background:var(--seal);color:#fff;display:grid;place-items:center;font-weight:800;font-size:16px;line-height:1.1;box-shadow:inset 0 0 0 3px var(--seal),inset 0 0 0 4.5px #fff}
+.side h2{font-size:13px;font-weight:500;color:var(--side-sub);padding:0 20px 4px}
+.tabs{padding-left:12px;margin-bottom:20px}
+.tabs button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--side-ink);padding:9px 12px;border-radius:8px 0 0 8px;min-height:42px}
+.tabs button:hover{background:var(--side-hover)}
+.tabs button[aria-current=true]{background:var(--panel);color:var(--ink);font-weight:700}
+.side :focus-visible{outline-color:#fff;outline-offset:-3px}
+.tabs button[aria-current=true]:focus-visible{outline-color:var(--act)}
+.foot{margin-top:auto;padding:12px 12px 0;display:grid;gap:4px}
+.foot button{border:0;background:none;color:var(--side-ink);text-align:left;padding:8px;border-radius:8px;min-height:44px}
+.foot button:hover{background:var(--side-hover)}
+.foot small{display:block;font-size:13px;color:var(--side-sub);line-height:1.4}
+
+/* 입력 */
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:24px}
+.head h2,dialog h2{font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.head p{color:var(--sub);font-size:14px;margin-top:6px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px}
+.f{grid-column:1/-1}.f.half{grid-column:span 1}
+.f label,.me label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.f small{display:block;font-size:13px;color:var(--sub);margin-top:5px;line-height:1.45}
+.f small.bad{color:var(--alert);font-weight:600}
+.f input,.f textarea,.me input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.f input{height:48px}
+.f textarea{display:block;resize:vertical;line-height:1.65}
+.f input:hover,.f textarea:hover,.me input:hover{border-color:var(--sub)}
+.f input:focus,.f textarea:focus,.me input:focus{outline:2px solid var(--act);outline-offset:-1px;border-color:transparent}
+::placeholder{color:var(--sub);opacity:.75}
+.ins{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ins button{border:0;background:var(--soft);border-radius:6px;padding:5px 10px;font-size:14px;min-height:34px}
+.ins button:hover{background:var(--line)}
+
+/* 버튼 */
+.btn{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:9px 14px;min-height:44px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--sub)}
+.btn.main{background:var(--act);color:var(--act-ink);border-color:var(--act);padding-inline:22px}
+.btn.main:hover{background:var(--act-hover);border-color:var(--act-hover)}
+.link{border:0;background:none;padding:4px 0;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.quiet{flex:none;border:0;background:none;color:var(--sub);padding:6px 8px;border-radius:6px;font-size:14px}
+.quiet:hover{background:var(--soft);color:var(--ink)}
+
+/* 확인할 점 */
+.checks{list-style:none;padding:0;margin-bottom:16px;display:grid;gap:6px;font-size:14px;line-height:1.5}
+.checks li{background:var(--panel);border-radius:8px;padding:9px 14px;display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:space-between;align-items:baseline}
+.checks li.bad{background:var(--alert-bg);color:var(--alert)}
+.checks span{flex:1 1 220px}
+.ok{font-size:14px;color:var(--sub);margin-bottom:16px}
+
+/* 받는 분 */
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.people button{border:0;border-radius:99px;background:var(--panel);padding:6px 14px;min-height:38px;font-size:14px}
+.people button[aria-pressed=true]{background:var(--act);color:var(--act-ink);font-weight:700}
+.people .done::after{content:" 복사함";opacity:.75;font-weight:400}
+
+/* 문안 종이 */
+.sheet{background:var(--sheet);box-shadow:var(--shadow);border-radius:3px;margin-bottom:20px}
+.subj{display:flex;align-items:center;gap:14px;padding:14px 28px;border-bottom:1px solid var(--line)}
+.subj label{flex:none;color:var(--sub);font-size:14px}
+.subj input{flex:1;border:0;background:none;font-weight:700;font-size:17px;padding:4px 0}
+.subj input:focus,.paper textarea:focus{outline:0}
+.sheet:focus-within{outline:2px solid var(--act);outline-offset:0}
+.subj button:focus-visible{outline-offset:0}
+.paper{display:grid;padding:26px 28px 30px}
+.paper>*{grid-area:1/1;margin:0;padding:0;border:0;font:inherit;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;letter-spacing:0;tab-size:8}
+.paper pre{color:transparent;min-height:300px;pointer-events:none}
+.paper mark{background:var(--mark);color:transparent;border-radius:3px}
+.paper textarea{width:100%;height:100%;resize:none;overflow:hidden;background:none;position:relative}
+.sheet.sms{border-radius:22px 22px 22px 5px;max-width:480px}
+.sms .paper{padding:22px 24px}
+.sms .paper pre{min-height:150px}
+
+/* 하단 실행줄 */
+.bar{position:sticky;bottom:0;margin:auto -32px 0;padding:12px 32px;background:var(--desk);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;z-index:2}
+.bar .count{margin-left:auto;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+
+/* 창·알림 */
+dialog{border:0;border-radius:12px;padding:28px;width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 48px);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(8,20,27,.55)}
+dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
+.me{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.end{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+#boxList{list-style:none;padding:0;border-top:1px solid var(--line)}
+#boxList li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+#boxList .open{flex:1;border:0;background:none;text-align:left;padding:8px;border-radius:8px}
+#boxList .open:hover{background:var(--soft)}
+#boxList b{display:block;font-weight:600}#boxList small{font-size:13px;color:var(--sub)}
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-radius:10px;padding:10px 18px;display:flex;gap:16px;align-items:center;font-size:15px;max-width:calc(100vw - 32px);width:max-content;z-index:9;box-shadow:var(--shadow)}
+#toast button{flex:none}
+#toast :focus-visible{outline-color:currentColor}
+
+@media (max-width:1099px){
+  html,body{height:auto}
+  .app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;min-height:100vh;align-items:start}
+  .side{grid-column:1/-1;padding:14px 0 0;position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto;align-items:center;overflow:visible}
+  .brand{padding:0 20px 10px}.brand br{display:none}.seal{width:36px;height:36px;font-size:13px}
+  .foot{grid-area:1/2;display:flex;padding:0 12px 10px;margin:0}.foot small{display:none}
+  nav{grid-column:1/-1;display:flex;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+  nav h2{display:none}
+  .tabs{display:flex;flex:none;padding:0;margin:0}
+  .tabs button{white-space:nowrap;border-radius:8px 8px 0 0;width:auto;padding:9px 14px}
+  .form{min-height:100%;align-self:stretch;overflow:visible;padding:28px 24px 40px}
+  .out{overflow:visible;min-height:calc(100vh - 116px);padding:28px 24px 0}
+  .bar{margin-inline:-24px;padding-inline:24px}
+}
+@media (max-width:760px){
+  body{padding-bottom:76px}
+  .app{grid-template-columns:minmax(0,1fr);min-height:0}
+  .form{padding:22px 16px 28px}.out{padding:22px 16px 0;min-height:0}
+  .brand{padding-left:16px}
+  .subj{padding:12px 18px}.paper{padding:20px 18px 24px}
+  .bar{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}
+  .bar .btn{flex:none;font-size:15px;padding-inline:11px}.bar .btn.main{padding-inline:16px}
+  .bar .count{display:none}
+}
+@media (max-width:400px){.foot button{padding:6px;font-size:14px}}
+@media print{.side,.form,.bar,.checks,.ok,.people,#toast{display:none!important}.app,.out{display:block;height:auto;padding:0}.sheet{box-shadow:none}}
 </style>
 </head>
 <body>
-<main>
-<h1>안내 문안 생성기</h1>
-<p class="lead">왼쪽에 입력하면 오른쪽 문안이 바로 바뀝니다. 입력 내용은 외부로 전송되지 않습니다.</p>
-<style>
-#tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
-label{display:block;font-size:13px;color:var(--sub);margin-bottom:10px}
-label>input,label>textarea{margin-top:3px;color:var(--ink)}
-details{margin-bottom:16px}summary{cursor:pointer;font-weight:600}
-.me{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
-#warn div{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
-#msg{font-size:13px;color:var(--sub)}
-</style>
-<details class="card" id="meBox">
-<summary>내 정보 (한 번 입력하면 이 브라우저에 저장)</summary>
-<div class="me">
-<label>회사명<input id="co"></label>
-<label>팀<input id="team"></label>
-<label>이름<input id="name"></label>
-<label>직급<input id="rank"></label>
-<label>업무메일<input id="mail"></label>
-<label>직통번호 (Dir)<input id="dir"></label>
-<label>팩스 (Fax)<input id="fax"></label>
-<label>휴대전화 (CP)<input id="cp"></label>
-</div>
-</details>
-<nav id="tabs" aria-label="문안 종류"></nav>
-<div class="grid">
-<section class="card" id="form"></section>
-<section class="card">
-<div id="warn" aria-live="polite"></div>
-<label id="subjWrap">제목<input id="subj"></label>
-<label>본문 (직접 고칠 수 있고, 왼쪽 입력을 바꾸면 다시 만들어집니다)<textarea id="body" rows="22"></textarea></label>
-<div class="row">
-<button class="primary" id="copyBody">본문 복사</button>
-<button id="copySubj">제목 복사</button>
-<span id="msg" aria-live="polite"></span>
-</div>
+<div class="app">
+<header class="side">
+  <div class="brand"><div class="seal" aria-hidden="true">문안</div><h1>안내 문안 <br>생성기</h1></div>
+  <nav aria-label="문안 종류">
+    <h2>메일</h2><div class="tabs" id="tabsMail"></div>
+    <h2>문자</h2><div class="tabs" id="tabsSms"></div>
+  </nav>
+  <div class="foot">
+    <button type="button" id="openBox">보관함<small id="boxInfo"></small></button>
+    <button type="button" id="openMe">내 정보<small id="meInfo"></small></button>
+  </div>
+</header>
+
+<main class="form">
+  <div class="head"><div><h2 id="ttl"></h2><p id="desc"></p></div><button type="button" class="quiet" id="clear">비우기</button></div>
+  <div class="fields" id="fields"></div>
+</main>
+
+<section class="out" aria-label="완성된 문안">
+  <div id="checks" aria-live="polite"></div>
+  <div class="people" id="people" role="group" aria-label="받는 분"></div>
+  <div class="sheet" id="sheet">
+    <div class="subj" id="subjRow"><label for="subj">제목</label><input id="subj" autocomplete="off"><button type="button" class="quiet" id="copySubj">복사</button></div>
+    <div class="paper"><pre id="shade" aria-hidden="true"></pre><textarea id="body" aria-label="본문. 직접 고칠 수 있습니다" spellcheck="false"></textarea></div>
+  </div>
+  <div class="bar">
+    <button type="button" class="btn main" id="copyBody" title="Ctrl+Enter">본문 복사</button>
+    <button type="button" class="btn" id="send"></button>
+    <button type="button" class="btn" id="ics" title="캘린더에 추가할 수 있는 .ics 파일을 내려받습니다">일정 파일</button>
+    <button type="button" class="btn" id="save" title="Ctrl+S">보관</button>
+    <span class="count" id="count"></span>
+  </div>
 </section>
 </div>
-</main>
+
+<dialog id="meDlg" aria-labelledby="meT">
+  <h2 id="meT">내 정보</h2>
+  <p>인사말과 서명에 들어갑니다. 이 브라우저에만 저장됩니다.</p>
+  <div class="me">
+    <div><label for="co">회사명</label><input id="co" autocomplete="off"></div>
+    <div><label for="team">팀</label><input id="team" autocomplete="off"></div>
+    <div><label for="name">이름</label><input id="name" autocomplete="off"></div>
+    <div><label for="rank">직급</label><input id="rank" autocomplete="off"></div>
+    <div><label for="mail">업무메일</label><input id="mail" inputmode="email" autocomplete="off"></div>
+    <div><label for="dir">직통번호 (Dir)</label><input id="dir" inputmode="tel" autocomplete="off"></div>
+    <div><label for="fax">팩스 (Fax)</label><input id="fax" inputmode="tel" autocomplete="off"></div>
+    <div><label for="cp">휴대전화 (CP)</label><input id="cp" inputmode="tel" autocomplete="off"></div>
+  </div>
+  <div class="end"><button type="button" class="btn main" data-close>완료</button></div>
+</dialog>
+
+<dialog id="boxDlg" aria-labelledby="boxT">
+  <h2 id="boxT">보관함</h2>
+  <p id="boxNote"></p>
+  <ul id="boxList"></ul>
+  <div class="end"><button type="button" class="btn" data-close>닫기</button></div>
+</dialog>
+
+<div id="toast" role="status" hidden><span></span><button type="button" class="link" hidden></button></div>
+
 <script>
+'use strict';
 const $=id=>document.getElementById(id);
+const make=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+
+/* ───────── 날짜 ───────── */
 const DAYS='일월화수목금토';
-// 주말 외 공휴일(대체 포함). 임시공휴일은 반영되지 않음
-const HOL={2026:'1-1 2-16 2-17 2-18 3-1 3-2 5-1 5-5 5-24 5-25 6-3 6-6 7-17 8-15 8-17 9-24 9-25 9-26 10-3 10-5 10-9 12-25',
-2027:'1-1 2-6 2-7 2-8 2-9 3-1 5-1 5-3 5-5 5-13 6-6 7-17 7-19 8-15 8-16 9-14 9-15 9-16 10-3 10-4 10-9 10-11 12-25 12-27'};
+// 주말 외 공휴일(대체공휴일 포함). 임시공휴일이 생기면 여기에 추가하세요.
+// 2028년은 정부 월력요항 발표 전 예상치입니다(발표 후 확인하고 HOL_DRAFT를 비우세요).
+const HOL={
+ 2026:'1-1 2-16 2-17 2-18 3-1 3-2 5-1 5-5 5-24 5-25 6-3 6-6 7-17 8-15 8-17 9-24 9-25 9-26 10-3 10-5 10-9 12-25',
+ 2027:'1-1 2-6 2-7 2-8 2-9 3-1 5-1 5-3 5-5 5-13 6-6 7-17 7-19 8-15 8-16 9-14 9-15 9-16 10-3 10-4 10-9 10-11 12-25 12-27',
+ 2028:'1-1 1-26 1-27 1-28 3-1 4-12 5-1 5-2 5-5 6-6 7-17 8-15 10-2 10-3 10-4 10-5 10-9 12-25'};
+const HOL_DRAFT=[2028];
+const pad=n=>String(n).padStart(2,'0');
 const parseISO=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일(${DAYS[d.getDay()]})`;
+const slash=d=>d?`${d.getMonth()+1}/${d.getDate()}(${DAYS[d.getDay()]})`:'○/○(○)';
 const full=s=>{const d=parseISO(s);return d?`${d.getFullYear()}년 ${md(d)}`:'○○○○년 ○월 ○일'};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
-let warns=[];
-function check(d,label,allowPast){
-  if(!d)return;
-  const h=HOL[d.getFullYear()];
-  if(d.getDay()%6===0)warns.push(`${label} ${md(d)}은 주말입니다.`);
-  else if(h&&h.split(' ').includes(`${d.getMonth()+1}-${d.getDate()}`))warns.push(`${label} ${md(d)}은 공휴일입니다.`);
-  else if(!h)warns.push(`${d.getFullYear()}년 공휴일은 확인하지 못합니다.`);
-  if(!allowPast&&d<today())warns.push(`${label} ${md(d)}은 이미 지난 날짜입니다.`);
+const gap=(a,b)=>Math.round((b-a)/864e5);
+const isHol=d=>(HOL[d.getFullYear()]||'').split(' ').includes(`${d.getMonth()+1}-${d.getDate()}`);
+const isOff=d=>d.getDay()%6===0||isHol(d);
+const workday=(d,step)=>{const x=new Date(d);do x.setDate(x.getDate()+step);while(isOff(x));return x};
+function parseTime(s){ // 오전·오후가 분명하지 않으면 추측하지 않고 null
+  const m=/(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시\s*(?:(\d{1,2})\s*분|(반))?)/.exec(s||'');
+  if(!m)return null;
+  let h=+m[2];const min=m[5]?30:+(m[3]||m[4]||0);
+  if(m[1]==='오후'&&h<12)h+=12;else if(m[1]==='오전'&&h===12)h=0;
+  else if(!m[1]&&h<8)return null;
+  return h<24&&min<60?[h,min]:null;
 }
+
+/* ───────── 확인할 점 ───────── */
+let warns=[];
+const warn=(text,bad=true,fix)=>{if(!warns.some(w=>w.text===text))warns.push({text,bad,fix})};
+// field를 주면 '가까운 영업일로 바꾸기' 버튼이 붙습니다. step: 1 다음 영업일, -1 직전 영업일
+function check(d,label,field,step=1){
+  if(!d)return;
+  const y=d.getFullYear();
+  if(isOff(d)){
+    const w=workday(d,step),fix=field&&{label:`${slash(w)}로 바꾸기`,run:()=>setField(field,iso(w))};
+    warn(`${label} ${md(d)}은 ${d.getDay()%6===0?'주말':'공휴일'}입니다.`,true,fix);
+  }else if(!HOL[y])warn(`${y}년 공휴일은 확인하지 못합니다.`,false);
+  if(HOL_DRAFT.includes(y))warn(`${y}년 공휴일은 정부 발표 전 예상치로 확인했습니다.`,false);
+  if(d<today())warn(`${label} ${md(d)}은 이미 지난 날짜입니다.`);
+}
+
+/* ───────── 문안 조각 ───────── */
 const lines=s=>(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const me=k=>$(k).value.trim();
 const intro=()=>`안녕하십니까. ${me('co')||'○○○○'} ${me('team')||'○○팀'} ${me('name')||'○○○'} ${me('rank')||'○○'}입니다.`;
+const teamHi=()=>`안녕하십니까, ${me('co')||'○○○○'} ${me('team')||'○○팀'}입니다.`;
 const sign=()=>`감사합니다.\n\n${me('name')||'○○○'} 드림\n${[me('team'),me('rank')].filter(Boolean).join(' ')}${me('co')?' | '+me('co'):''}${me('mail')?'\n'+me('mail'):''}`;
-const who=v=>v.who?`${v.who} 이사님`:'이사님';
+const boardSign=()=>[[me('team'),me('name')||'○○○',me('rank')].filter(Boolean).join(' '),me('dir')&&'Dir  '+me('dir'),me('fax')&&'Fax '+me('fax'),me('cp')&&'CP  '+me('cp')].filter(Boolean).join('\n');
+const who=v=>{const t=(v.title||'').trim()||'이사님';return !v.who?t:/님$/.test(v.who)?v.who:`${v.who} ${t}`};
 const greet=()=>{const m=new Date().getMonth();return m===11?'한 해 마무리를 잘 하시길 기원합니다.':m===0?'새해에도 건강과 평안을 기원합니다.':'늘 건강하시길 기원합니다.'};
 const co=()=>me('co')?`[${me('co')}] `:'';
 
+/* ───────── 안건 ───────── */
 function parseAgenda(text){
   const secs=[];let sec=null,grp=null,item=null;
   for(const l of lines(text)){
     let m;
     if(l[0]==='#'){sec={name:l.slice(1).trim(),groups:[]};secs.push(sec);grp=item=null}
-    else if(!sec){warns.push('안건은 "# 이사회"처럼 회의체 줄부터 시작해 주세요.');sec={name:'이사회',groups:[]};secs.push(sec);grp={type:'보고',items:[item={t:l,sub:[]}]};sec.groups.push(grp)}
+    else if(!sec){warn('안건은 "# 이사회"처럼 회의체 줄부터 시작해 주세요.');sec={name:'이사회',groups:[]};secs.push(sec);
+      const g=/^\[\s*(결의|보고|교육)(?:사항)?\s*\]$/.exec(l);
+      grp={type:g?g[1]:'보고',items:[]};sec.groups.push(grp);if(!g)grp.items.push(item={t:l.replace(/^\d+[.)]\s*/,''),sub:[]})}
     else if(m=/^\[\s*(결의|보고|교육)(?:사항)?\s*\]$/.exec(l)){grp={type:m[1],items:[]};sec.groups.push(grp);item=null}
     else{
       if(!grp){grp={type:'보고',items:[]};sec.groups.push(grp)}
@@ -113,100 +307,334 @@ function sectionText(sec){
   const count=sec.name.startsWith('부문별')?'':sec.groups.filter(g=>g.type!=='교육'&&g.items.length).map(g=>`${groupName(g.type)} ${g.items.length}건`).join(', ');
   return `■ ${sec.name}${count?` [${count}]`:''}\n`+sec.groups.map(g=>`   ◇ ${groupName(g.type)}\n`+g.items.map((it,i)=>`        ${i+1}. ${it.t}`+it.sub.map(x=>`\n            - ${x}`).join('')).join(g.items.some(x=>x.sub.length)?'\n\n':'\n')).join('\n\n');
 }
-const boardSign=()=>[[me('team'),me('name')||'○○○',me('rank')].filter(Boolean).join(' '),me('dir')&&'Dir  '+me('dir'),me('fax')&&'Fax '+me('fax'),me('cp')&&'CP  '+me('cp')].filter(Boolean).join('\n');
+function agendaInfo(text){
+  const secs=parseAgenda(text),names=secs.map(x=>x.name),label=names.some(n=>n!=='이사회')?'이사회 및 위원회':'이사회';
+  return {secs,label,
+    order:names.length>1?`\n\n금번 ${label}에서는 ${names.join(', ')} 순으로 진행됩니다.`:'',
+    text:secs.length?'\n\n'+secs.map(sectionText).join('\n\n'):''};
+}
+
+/* ───────── 연간 일정 ───────── */
+function parseYear(v){
+  const y=+v.year;
+  return lines(v.list).map(l=>{
+    const m=/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})일?\s*(?:\(([일월화수목금토])\))?\s*[:\-]?\s*(.*)$/.exec(l);
+    if(!m||!y)return {l,err:`"${l}" 줄은 날짜를 읽지 못해 그대로 넣었습니다.`};
+    const d=new Date(y,m[1]-1,+m[2]);
+    if(d.getMonth()!==m[1]-1)return {l,err:`"${l}"은 없는 날짜입니다.`};
+    return {l,d,text:m[4],day:m[3]};
+  });
+}
+
+/* ───────── 문안 종류 ─────────
+   f: 입력 항목  [id, 이름, {type, def, half, req, ph, hint}]
+   make(v): [제목, 본문]      ev(v): 일정 파일에 넣을 항목 */
+const WHO=['who','받는 분 성함',{ph:'여러 명은 쉼표로 구분',hint:'여러 명을 적으면 한 분씩 문안이 만들어집니다. 비우면 호칭만 넣습니다.'}];
+const TITLE=['title','호칭',{def:'이사님'}];
+const AGENDA=['agenda','안건',{type:'area',rows:13,agenda:true,hint:'# 회의체, [결의]·[보고]·[교육], 그 아래 한 줄에 안건 하나. 세부 내용은 - 로 시작합니다.',
+  ph:'# 이사회\n[결의]\n○○ 승인의 건\n[보고]\n○○ 현황\n\n# 부문별 주요사항 보고\n[보고]\n○○실\n- 주요 추진 계획'}];
+const nextYear=()=>String(new Date().getFullYear()+(new Date().getMonth()>=6?1:0));
+const nextMonth=()=>`${(new Date().getMonth()+1)%12+1}월 초`;
 
 const T={
-board:{name:'이사회 자료 송부',mail:true,
- f:[['date','개최일','date'],['time','시작 시간','text','오전 9시'],['agenda','안건 (# 회의체, [결의]·[보고]·[교육], 한 줄에 안건 하나, 세부 내용은 - 로 시작)','area'],['zoom','Zoom 주소 (비우면 넣지 않음)']],
- make(v){const d=parseISO(v.date);check(d,'개최일');
-  const day=d?`${d.getMonth()+1}/${d.getDate()}(${DAYS[d.getDay()]})`:'○/○(○)';
-  const secs=parseAgenda(v.agenda),names=secs.map(x=>x.name);
-  const label=names.some(n=>n!=='이사회')?'이사회 및 위원회':'이사회';
-  const order=names.length>1?`\n\n금번 ${label}에서는 ${names.join(', ')} 순으로 진행됩니다.`:'';
-  return [`${co()}${day} ${label} 자료 송부`,
-`안녕하십니까, ${me('co')||'○○○○'} ${me('team')||'○○팀'}입니다.\n${day} ${v.time||'○○시'}에 진행되는 ${label} 자료를 송부드립니다.${order}${secs.length?'\n\n'+secs.map(sectionText).join('\n\n'):''}${v.zoom?'\n\n■ Zoom: '+v.zoom:''}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]}},
-year:{name:'일정 확인 요청',mail:true,
- f:[['who','받는 분 성함 (비우면 "이사님")'],['year','일정 연도','text','2027'],['list','후보 일정 (한 줄에 "2/4 내용" 형식)','area'],['agm','정기주총일 (넣으면 2주·6주 전 기준 검산)','date'],['due','회신 기한','date']],
- make(v){const y=+v.year,agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한');
-  const out=lines(v.list).map(l=>{const m=/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})일?\s*(?:\(([일월화수목금토])\))?\s*[:\-]?\s*(.*)$/.exec(l);
-   if(!m||!y){warns.push(`"${l}" 줄은 날짜를 읽지 못해 그대로 넣었습니다.`);return '- '+l}
-   const d=new Date(y,m[1]-1,+m[2]);
-   if(d.getMonth()!==m[1]-1){warns.push(`"${l}"은 없는 날짜입니다.`);return '- '+l}
-   if(m[3]&&m[3]!==DAYS[d.getDay()])warns.push(`${m[1]}/${m[2]}은 ${m[3]}요일이 아니라 ${DAYS[d.getDay()]}요일입니다.`);
+board:{name:'이사회 자료 송부',mail:true,desc:'회의 안건을 정리해 자료와 함께 보냅니다.',
+ f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],AGENDA,['zoom','Zoom 주소',{hint:'비우면 넣지 않습니다.'}]],
+ make(v){const d=parseISO(v.date);check(d,'개최일','date');const a=agendaInfo(v.agenda);
+  return [`${co()}${slash(d)} ${a.label} 자료 송부`,
+`${teamHi()}\n${slash(d)} ${v.time||'○○시'}에 진행되는 ${a.label} 자료를 송부드립니다.${a.order}${a.text}${v.zoom?'\n\n■ Zoom: '+v.zoom:''}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]},
+ ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,url:v.zoom}]},
+
+notice:{name:'이사회 소집 통지',mail:true,desc:'일시와 장소, 안건을 알리고 참석 여부를 묻습니다.',
+ f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],['place','장소',{req:1}],AGENDA,['due','참석 회신 기한',{type:'date',hint:'비우면 넣지 않습니다.'}]],
+ make(v){const d=parseISO(v.date),due=parseISO(v.due);check(d,'개최일','date');check(due,'회신 기한','due',-1);
+  const g=d&&gap(today(),d);
+  if(d&&g>=0&&g<8)warn(`오늘 통지하면 개최일까지 ${g}일입니다. 상법상 소집통지는 1주 전이 원칙이니 정관의 단축 규정을 확인해 주세요.`);
+  if(d&&due&&due>=d)warn('회신 기한이 개최일과 같거나 늦습니다.');
+  const a=agendaInfo(v.agenda);
+  return [`${co()}${slash(d)} ${a.label} 소집 통지`,
+`${teamHi()}\n${a.label}를 아래와 같이 개최하고자 하오니 참석하여 주시기 바랍니다.\n\n- 일시: ${full(v.date)} ${v.time||'○○시'}\n- 장소: ${v.place||'○○'}${a.text}${due?`\n\n참석 여부는 ${md(due)}까지 회신 부탁드립니다.`:''}\n\n감사합니다.\n\n${boardSign()}`]},
+ ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,loc:v.place},{t:'이사회 참석 회신 기한',d:parseISO(v.due)}]},
+
+year:{name:'일정 확인 요청',mail:true,desc:'후보 일자를 보내고 참석이 어려운 날을 확인합니다.',
+ f:[WHO,TITLE,['year','일정 연도',{def:nextYear,half:1,req:1}],['due','회신 기한',{type:'date',half:1,req:1}],
+  ['list','후보 일정',{type:'area',rows:8,req:1,ph:'2/4 정기이사회\n3/12 이사회(주총 2주 전)',hint:'한 줄에 "2/4 내용"처럼 적으면 요일이 붙습니다.'}],
+  ['agm','정기주총일',{type:'date',hint:'넣으면 "2주 전", "6주 전"이라고 적은 일정이 기준에 맞는지 계산합니다.'}]],
+ make(v){const y=+v.year,agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한','due',-1);
+  const out=parseYear(v).map(({l,d,text,day,err})=>{
+   if(err){warn(err);return '- '+l}
+   if(day&&day!==DAYS[d.getDay()])warn(`${d.getMonth()+1}/${d.getDate()}은 ${day}요일이 아니라 ${DAYS[d.getDay()]}요일입니다.`);
    check(d,'일정');
-   const w=/([26])주\s*전/.exec(m[4]);
-   if(w&&agm){const gap=Math.round((agm-d)/864e5),need=w[1]*7+1;if(gap<need)warns.push(`${md(d)}은 주총 ${gap}일 전입니다. ${w[1]}주 전 기준(${need}일 이상)에 못 미칩니다.`)}
-   if(due&&d<=due)warns.push(`${md(d)} 일정이 회신 기한보다 빠릅니다.`);
-   return `- ${md(d)}${m[4]?': '+m[4]:''}`});
+   const w=/([26])주\s*전/.exec(text);
+   if(w&&agm){const g=gap(d,agm),need=w[1]*7+1;if(g<need)warn(`${md(d)}은 주총 ${g}일 전입니다. ${w[1]}주 전 기준(${need}일 이상)에 못 미칩니다.`)}
+   if(due&&d<=due)warn(`${md(d)} 일정이 회신 기한보다 늦지 않습니다.`);
+   return `- ${md(d)}${text?': '+text:''}`});
   return [`${co()}${y||''}년 일정 확인 요청`,
-`${who(v)}께,\n\n${intro()}\n\n${y||'○○○○'}년 일정을 조율하고자 아래와 같이 후보 일자를 안내드립니다. 참석이 어려우신 날짜가 있으시면 회신 주시면 감사하겠습니다. 회신 주신 의견을 반영하여 확정 일정을 다시 안내드리겠습니다.\n\n${out.join('\n')}\n\n회신은 가능하시다면 ${full(v.due)}까지 부탁드립니다.\n${greet()}\n\n${sign()}`]}},
-visit:{name:'방문 일정 문자',
- f:[['who','받는 분 성함'],['period','방문 희망 시기','text','1월 초'],['why','방문 목적','text','서면결의 건']],
- make(v){return ['',`${who(v)}, ${intro()}\n${v.why||'○○'} 관련하여 ${v.period||'○○'} 중 직접 찾아뵙고자 합니다. 해당 기간에 해외 일정이 있으신지 여쭙습니다.\n감사합니다.`]}},
-sign:{name:'서명·날인 요청 문자',
- f:[['who','받는 분 성함'],['res','결의일','date'],['due','공시 기한','date'],['back','귀국·가능 시작일','date']],
- make(v){const r=parseISO(v.res),d=parseISO(v.due),b=parseISO(v.back);check(d,'공시 기한');check(b,'방문 가능 시작일');
-  if(b&&d&&b>=d)warns.push('방문 가능 시작일이 공시 기한과 같거나 늦습니다.');
-  return ['',`${who(v)}, ${intro()}\n${r?md(r):'○월 ○일'} 이사회 결의 건은 ${d?md(d):'○월 ○일'} 전까지 공시가 필요합니다. ${b?md(b)+' 이후 ':''}직접 찾아뵙고 서명·날인을 받고자 하오니, 편하신 시간을 말씀해 주시면 감사하겠습니다.`]}},
-time:{name:'발표 시간 변경',mail:true,
- f:[['event','행사명'],['date','행사일','date'],['old','기존 시간'],['neu','변경 시간']],
- make(v){check(parseISO(v.date),'행사일');
+`${who(v)}께,\n\n${intro()}\n\n${y||'○○○○'}년 일정을 조율하고자 아래와 같이 후보 일자를 안내드립니다. 참석이 어려우신 날짜가 있으시면 회신 주시면 감사하겠습니다. 회신 주신 의견을 반영하여 확정 일정을 다시 안내드리겠습니다.\n\n${out.join('\n')}\n\n회신은 가능하시다면 ${full(v.due)}까지 부탁드립니다.\n${greet()}\n\n${sign()}`]},
+ ev:v=>[...parseYear(v).filter(x=>x.d).map(x=>({t:`(후보) ${x.text||'일정'}`,d:x.d})),{t:'일정 확인 회신 기한',d:parseISO(v.due)}]},
+
+request:{name:'안건 자료 요청',mail:true,desc:'유관 부서에 이사회 안건 자료를 요청합니다.',
+ f:[['dept','받는 부서',{ph:'○○팀',req:1}],['date','이사회 개최일',{type:'date',half:1,req:1}],['due','제출 기한',{type:'date',half:1,req:1}],
+  ['items','요청 자료',{type:'area',rows:5,req:1,ph:'안건 설명 자료\n관련 규정 신구 대조표',hint:'한 줄에 하나씩 적습니다.'}]],
+ make(v){const d=parseISO(v.date),due=parseISO(v.due);check(d,'개최일','date');check(due,'제출 기한','due',-1);
+  if(d&&due&&due>=d)warn('제출 기한이 이사회 개최일과 같거나 늦습니다.');
+  return [`${d?slash(d)+' ':''}이사회 안건 자료 제출 요청`,
+`${v.dept||'○○팀'} 담당자님께,\n\n${intro()}\n\n${slash(d)} 개최 예정인 이사회 준비를 위해 아래 자료를 요청드립니다.\n\n${lines(v.items).map(x=>'- '+x.replace(/^[-·]\s*/,'')).join('\n')||'- ○○'}\n\n제출 기한은 ${full(v.due)}입니다. 기한 내 제출이 어려우시면 미리 말씀해 주시면 감사하겠습니다.\n\n${sign()}`]},
+ ev:v=>[{t:'이사회 안건 자료 제출 기한',d:parseISO(v.due)}]},
+
+time:{name:'발표 시간 변경',mail:true,desc:'행사 발표 시간이 바뀌었음을 알립니다.',
+ f:[['event','행사명',{req:1}],['date','행사일',{type:'date',req:1}],['old','기존 시간',{half:1,req:1,ph:'14:00'}],['neu','변경 시간',{half:1,req:1,ph:'15:30'}]],
+ make(v){check(parseISO(v.date),'행사일','date');
+  if(v.old&&v.old.trim()===(v.neu||'').trim())warn('기존 시간과 변경 시간이 같습니다.');
   return [`${co()}${v.event||'○○'} 발표 시간 변경 안내`,
-`안녕하십니까.\n${intro().replace('안녕하십니까. ','')}\n\n${v.event||'○○'} 발표 시간이 아래와 같이 변경되어 안내드립니다.\n\n- 일자: ${full(v.date)}\n- 기존: ${v.old||'○○:○○'}\n- 변경: ${v.neu||'○○:○○'}\n\n원활한 진행을 위해 변경된 일정을 다시 한번 확인해 주시면 감사하겠습니다.\n\n${sign()}`]}},
-abroad:{name:'해외 체류 중 연락',
- f:[['who','받는 분 성함'],['ask','용건','area']],
+`안녕하십니까.\n${intro().replace('안녕하십니까. ','')}\n\n${v.event||'○○'} 발표 시간이 아래와 같이 변경되어 안내드립니다.\n\n- 일자: ${full(v.date)}\n- 기존: ${v.old||'○○:○○'}\n- 변경: ${v.neu||'○○:○○'}\n\n원활한 진행을 위해 변경된 일정을 다시 한번 확인해 주시면 감사하겠습니다.\n\n${sign()}`]},
+ ev:v=>[{t:`${v.event||'행사'} 발표`,d:parseISO(v.date),time:v.neu}]},
+
+visit:{name:'방문 일정',desc:'찾아뵐 시기를 정하기 위해 일정을 여쭙습니다.',
+ f:[WHO,TITLE,['period','방문 희망 시기',{def:nextMonth,half:1,req:1}],['why','방문 목적',{def:'서면결의 건',half:1,req:1}]],
+ make(v){const p=v.period||'○○';
+  return ['',`${who(v)}, ${intro()}\n${v.why||'○○'} 관련하여 ${p}${/(초|말|중순|중|경)$/.test(p)?'에':' 중'} 직접 찾아뵙고자 합니다. 해당 기간에 해외 일정이 있으신지 여쭙습니다.\n감사합니다.`]}},
+
+sign:{name:'서명·날인 요청',desc:'공시 기한 전에 서명과 날인을 받을 시간을 정합니다.',
+ f:[WHO,TITLE,['res','결의일',{type:'date',half:1,req:1}],['due','공시 기한',{type:'date',half:1,req:1}],['back','귀국·가능 시작일',{type:'date',hint:'비우면 넣지 않습니다.'}]],
+ make(v){const r=parseISO(v.res),d=parseISO(v.due),b=parseISO(v.back);check(d,'공시 기한');check(b,'방문 가능 시작일');
+  if(b&&d&&b>=d)warn('방문 가능 시작일이 공시 기한과 같거나 늦습니다.');
+  if(r&&d&&r>d)warn('결의일이 공시 기한보다 늦습니다.');
+  return ['',`${who(v)}, ${intro()}\n${r?md(r):'○월 ○일'} 이사회 결의 건은 ${d?md(d):'○월 ○일'} 전까지 공시가 필요합니다. ${b?md(b)+' 이후 ':''}직접 찾아뵙고 서명·날인을 받고자 하오니, 편하신 시간을 말씀해 주시면 감사하겠습니다.`]},
+ ev:v=>[{t:'이사회 결의 공시 기한',d:parseISO(v.due)}]},
+
+remind:{name:'회신 재요청',desc:'아직 회신이 없는 분께 다시 한번 여쭙습니다.',
+ f:[WHO,TITLE,['what','회신받을 건',{req:1,ph:'2027년 일정 확인 건'}],['sent','처음 안내한 날',{type:'date',half:1,req:1}],['due','회신 기한',{type:'date',half:1,req:1}]],
+ make(v){const s=parseISO(v.sent),d=parseISO(v.due);check(d,'회신 기한','due',-1);
+  if(s&&s>today())warn('처음 안내한 날이 아직 오지 않은 날짜입니다.');
+  return ['',`${who(v)}, ${intro()}\n${s?md(s):'○월 ○일'} 안내드린 ${v.what||'○○ 건'}으로 다시 연락드립니다. ${d?md(d):'○월 ○일'}까지 회신 주시면 감사하겠습니다. 이미 회신해 주셨다면 너른 양해 부탁드립니다.\n감사합니다.`]},
+ ev:v=>[{t:'회신 기한',d:parseISO(v.due)}]},
+
+abroad:{name:'해외 체류 중 연락',desc:'출장 중인 분께 시차에 대한 양해를 구하며 연락합니다.',
+ f:[WHO,TITLE,['ask','용건',{type:'area',rows:4,req:1,ph:'○○ 건으로 연락드립니다.'}]],
  make(v){return ['',`${who(v)}, ${intro()}\n해외 출장 중이신 것으로 알고 있으나 현지 시각을 정확히 알지 못해, 불편한 시간에 연락드렸다면 죄송합니다.\n${v.ask||'○○ 건으로 연락드립니다.'}\n편하실 때 확인해 주시면 감사하겠습니다.`]}}
 };
 
-const KEY='noticeMakerMe',ME=['co','team','name','rank','mail','dir','fax','cp'];
-let cur='board',vals={};
-try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ME.forEach(k=>$(k).value=s[k]||'')}catch(e){}
+/* ───────── 저장 ─────────
+   내 정보·보관함: localStorage(계속 유지) / 작성 중 내용: sessionStorage(탭을 닫으면 삭제) */
+const KEY='noticeMakerMe',BOX='noticeMakerBox',DRAFT='noticeMakerDraft',ME=['co','team','name','rank','mail','dir','fax','cp'];
+const load=(st,k,def)=>{try{return JSON.parse(window[st].getItem(k))||def}catch(e){return def}};
+const store=(st,k,v)=>{try{window[st].setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let cur='board',vals={},edits={},idx=0,gen={s:'',b:''},box=load('localStorage',BOX,[]);
+if(!Array.isArray(box))box=[];
+const done=new Set();
+{const s=load('localStorage',KEY,{});ME.forEach(k=>$(k).value=s[k]||'');
+ const d=load('sessionStorage',DRAFT,{});if(T[d.cur])cur=d.cur;vals=d.vals||{};edits=d.edits||{}}
+
+/* ───────── 화면 ───────── */
+const names=()=>{const n=(vals[cur].who||'').split(/[,\n，、]/).map(x=>x.trim()).filter(Boolean);return n.length?[...new Set(n)]:['']};
+const ekey=()=>cur+'|'+idx;
+const sig=()=>gen.s+'\u0000'+gen.b;
 
 function render(){
   warns=[];
-  const t=T[cur],v=vals[cur];
-  const [s,b]=t.make(v);
-  $('subj').value=s;$('body').value=b;
-  $('subjWrap').hidden=$('copySubj').hidden=!t.mail;
-  $('warn').replaceChildren(...[...new Set(warns)].map(w=>Object.assign(document.createElement('div'),{textContent:'⚠ '+w})));
-  $('msg').textContent='';
+  const t=T[cur],v=vals[cur],list=names();
+  idx=Math.min(idx,list.length-1);
+  const [s,b]=t.make({...v,who:list[idx]});
+  gen={s,b};
+  const e=edits[ekey()],live=e&&e.base===sig();
+  $('subj').value=live?e.s:s;$('body').value=live?e.b:b;
+  $('people').hidden=list.length<2;
+  $('people').replaceChildren(...list.map((n,i)=>{
+    const x=make('button',{type:'button',textContent:n,onclick:()=>{idx=i;render()}});
+    x.setAttribute('aria-pressed',i===idx);if(done.has(cur+'|'+n))x.className='done';return x}));
+  hints();
+  derived();
+  store('sessionStorage',DRAFT,{cur,vals,edits});
 }
-function show(k){
-  cur=k;const v=vals[k]||(vals[k]={});
-  [...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
-  $('form').replaceChildren(...T[k].f.map(([id,label,type,def])=>{
-    const l=document.createElement('label');l.textContent=label;
-    const el=document.createElement(type==='area'?'textarea':'input');
-    el.id='f-'+id;
-    if(type==='area')el.rows=id==='list'?8:id==='agenda'?14:3;else el.type=type||'text';
-    if(id==='agenda')el.placeholder='# 이사회\n[결의]\n○○ 승인의 건\n[보고]\n○○ 현황\n\n# 부문별 주요사항 보고\n[보고]\n○○실\n- 주요 추진 계획';
-    if(v[id]===undefined)v[id]=def||'';
+// 본문이 바뀔 때마다 다시 계산하는 것들(빈칸 표시, 확인할 점, 글자 수)
+function derived(){
+  const t=T[cur],v=vals[cur],b=$('body').value,s=$('subj').value,e=edits[ekey()];
+  $('shade').replaceChildren(...b.split(/(○+)/).map((p,i)=>i%2?make('mark',{textContent:p}):p),'\n');
+  const items=[];
+  if(/(^|\D)\d{6}\s?-?\s?[1-8]\d{6}(?!\d)/.test(s+'\n'+b))items.push({text:'주민등록번호 형식의 번호가 들어 있습니다. 보내기 전에 지워 주세요.',bad:true});
+  if(/(^|\D)\d{4}[- ]\d{4}[- ]\d{4}[- ]\d{4}(?!\d)/.test(s+'\n'+b))items.push({text:'카드번호 형식의 번호가 들어 있습니다. 보내기 전에 지워 주세요.',bad:true});
+  items.push(...warns);
+  if(e&&e.base!==sig())items.push({text:'입력이 바뀌어 문안을 새로 만들었습니다.',fix:{label:'직접 고친 문안 되살리기',run:()=>{e.base=sig();render()}}});
+  else if(e)items.push({text:'직접 고친 문안입니다.',fix:{label:'원래 문안으로',run:()=>{const k=ekey();delete edits[k];render();toast('원래 문안으로 되돌렸습니다.','취소',()=>{edits[k]=e;render()})}}});
+  const noMe=[['co','회사명'],['team','팀'],['name','이름'],['rank','직급']].filter(x=>!me(x[0])).map(x=>x[1]);
+  if(noMe.length)items.push({text:`내 정보에서 ${noMe.join(', ')}이 비어 있습니다.`.replace(/([가-힣])이 비어/,(m,c)=>c+((c.charCodeAt(0)-44032)%28?'이':'가')+' 비어'),fix:{label:'입력하기',run:()=>openMe()}});
+  const miss=t.f.filter(([id,,o])=>o.req&&!(v[id]||'').trim()).map(x=>x[1]);
+  if(miss.length)items.push({text:`아직 비어 있는 항목: ${miss.join(', ')}`});
+  $('checks').replaceChildren(items.length
+    ?make('ul',{className:'checks'},...items.map(w=>make('li',{className:w.bad?'bad':''},make('span',{textContent:w.text}),...(w.fix?[make('button',{type:'button',className:'link',textContent:w.fix.label,onclick:w.fix.run})]:[]))))
+    :make('p',{className:'ok',textContent:'빈칸과 날짜에서 확인할 점이 없습니다.'}));
+  if(t.mail)$('count').textContent=`${[...b].length.toLocaleString()}자`;
+  else{const n=[...b].reduce((a,c)=>a+(c.codePointAt(0)>127?2:1),0);$('count').textContent=`${n.toLocaleString()}바이트, ${n<=90?'단문(SMS)':n<=2000?'장문(LMS)':'장문 한도 2,000바이트 초과'}`}
+}
+function hints(){
+  for(const [id,,o] of T[cur].f){
+    if(o.type!=='date')continue;
+    const h=$('h-'+id),d=parseISO(vals[cur][id]);
+    if(!d){h.textContent=o.hint||'';h.className='';continue}
+    const g=gap(today(),d);
+    h.textContent=`${DAYS[d.getDay()]}요일, ${g===0?'오늘':g>0?`${g}일 뒤`:`${-g}일 전`}`;
+    h.className=isOff(d)?'bad':'';
+  }
+}
+function setField(id,value){vals[cur][id]=value;$('f-'+id).value=value;render()}
+
+function insertLine(el,text){
+  el.focus();
+  const at=el.selectionEnd,before=el.value.slice(0,at),tail=el.value.slice(at);
+  // 커서가 줄 중간에 있으면 그 줄 끝에 이어서 넣습니다
+  const end=at+(tail.indexOf('\n')<0?tail.length:tail.indexOf('\n'));
+  el.setSelectionRange(end,end);
+  const line=el.value.slice(el.value.lastIndexOf('\n',end-1)+1,end);
+  const add=(line.trim()?'\n':'')+(text[0]==='#'&&before.trim()&&line.trim()?'\n':'')+text;
+  if(!document.execCommand('insertText',false,add)){el.setRangeText(add,end,end,'end');el.dispatchEvent(new Event('input'))}
+}
+function show(k,keepIdx){
+  cur=k;if(!keepIdx)idx=0;
+  const t=T[k],v=vals[k]||(vals[k]={});
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.k===k;b.setAttribute('aria-current',on);
+    const nav=b.closest('nav');if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=b.offsetLeft-nav.offsetLeft-40});
+  $('ttl').textContent=t.name;$('desc').textContent=t.desc;
+  $('fields').replaceChildren(...t.f.map(([id,label,o])=>{
+    const area=o.type==='area';
+    const el=make(area?'textarea':'input',{id:'f-'+id,placeholder:o.ph||'',autocomplete:'off'});
+    if(area)el.rows=o.rows;else el.type=o.type||'text';
+    if(o.type==='date')el.max='2099-12-31';
+    if(v[id]===undefined)v[id]=typeof o.def==='function'?o.def():o.def||'';
     el.value=v[id];
     el.addEventListener('input',()=>{v[id]=el.value;render()});
-    l.append(el);return l}));
+    const wrap=make('div',{className:'f'+(o.half?' half':'')},make('label',{htmlFor:el.id,textContent:label}));
+    if(o.agenda)wrap.append(make('div',{className:'ins'},...[['회의체','# '],['결의','[결의]\n'],['보고','[보고]\n'],['교육','[교육]\n'],['세부 내용','- ']]
+      .map(([n,x])=>make('button',{type:'button',textContent:'+ '+n,onclick:()=>insertLine(el,x)}))));
+    wrap.append(el);
+    if(o.hint||o.type==='date'){wrap.append(make('small',{id:'h-'+id,textContent:o.hint||''}));el.setAttribute('aria-describedby','h-'+id)}
+    return wrap}));
+  $('sheet').classList.toggle('sms',!t.mail);
+  $('subjRow').hidden=!t.mail;
+  $('send').textContent=t.mail?'메일로 열기':'문자로 열기';
+  $('send').hidden=!t.mail&&!matchMedia('(pointer:coarse)').matches;
+  $('ics').hidden=!t.ev;
   render();
 }
-for(const [k,t] of Object.entries(T)){
-  const b=Object.assign(document.createElement('button'),{textContent:t.name,type:'button'});
-  b.dataset.k=k;b.onclick=()=>show(k);$('tabs').append(b);
+
+/* ───────── 알림 ───────── */
+let timer;
+function toast(text,label,run){
+  const [s,b]=$('toast').children;
+  s.textContent=text;b.hidden=!label;b.textContent=label||'';b.onclick=()=>{$('toast').hidden=true;run()};
+  $('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,label?8000:3000);
 }
-ME.forEach(k=>$(k).addEventListener('input',()=>{
-  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ME.map(i=>[i,$(i).value]))))}catch(e){}
-  render()}));
-async function copy(id){
+
+/* ───────── 복사·보내기 ───────── */
+async function put(id){
   const el=$(id);
-  try{await navigator.clipboard.writeText(el.value);$('msg').textContent='복사했습니다.'}
-  catch(e){el.select();$('msg').textContent=document.execCommand('copy')?'복사했습니다.':'선택해 두었습니다. Ctrl+C를 눌러 주세요.'}
+  try{await navigator.clipboard.writeText(el.value);return true}
+  catch(e){el.focus();el.select();return document.execCommand('copy')}
 }
-$('copyBody').onclick=()=>copy('body');
-$('copySubj').onclick=()=>copy('subj');
-function boot(d){
-  if(d&&d.vals){vals=d.vals;cur=d.cur||cur}
-  if(!ME.some(k=>$(k).value))$('meBox').open=true;
-  show(cur);
+async function copyBody(){
+  const list=names(),n=list[idx],blank=$('body').value.includes('○');
+  if(!await put('body'))return toast('복사하지 못했습니다. 본문을 선택해 두었으니 Ctrl+C를 눌러 주세요.');
+  if(n)done.add(cur+'|'+n);
+  render();
+  const msg=(list.length>1?`${n} 문안을 복사했습니다.`:'본문을 복사했습니다.')+(blank?' 채우지 않은 ○ 표시가 남아 있습니다.':'');
+  const next=list.findIndex(x=>!done.has(cur+'|'+x));
+  if(list.length>1&&next>=0)toast(msg,`다음: ${list[next]}`,()=>{idx=next;render()});
+  else toast(msg);
 }
-window.claude?.hot?.snapshot(()=>({cur,vals}));
-window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+async function openApp(){
+  const b=$('body').value,crlf=encodeURIComponent(b.replace(/\n/g,'\r\n'));
+  if(!T[cur].mail){location.href='sms:?&body='+encodeURIComponent(b);return}
+  const s='mailto:?subject='+encodeURIComponent($('subj').value);
+  // 윈도우는 긴 mailto 주소를 잘라 버리므로, 길면 본문은 복사해 두고 제목만 넘깁니다
+  if((s+crlf).length<1900){location.href=s+'&body='+crlf;return}
+  const ok=await put('body');
+  location.href=s;
+  toast(ok?'본문이 길어 복사해 두었습니다. 메일 창에 Ctrl+V로 붙여 넣어 주세요.':'본문이 길어 제목만 넘겼습니다. 본문은 따로 복사해 주세요.');
+}
+
+/* ───────── 일정 파일(.ics) ───────── */
+function buildIcs(events){
+  const esc=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
+  const fold=l=>{let out='',n=0;for(const c of l){const w=c.codePointAt(0)>0xffff?4:c>'\u07ff'?3:c>'\u007f'?2:1;if(n+w>73){out+='\r\n ';n=1}out+=c;n+=w}return out};
+  const utc=d=>d.toISOString().replace(/[-:]|\.\d+/g,''),ymd=d=>iso(d).replace(/-/g,'');
+  const rows=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//notice-maker//KO','CALSCALE:GREGORIAN'];
+  events.forEach((e,i)=>{
+    const t=parseTime(e.time);
+    rows.push('BEGIN:VEVENT',`UID:${Date.now()}-${i}@notice-maker`,`DTSTAMP:${utc(new Date())}`);
+    if(t){const st=Date.UTC(e.d.getFullYear(),e.d.getMonth(),e.d.getDate(),t[0]-9,t[1]); // 한국 시간 기준, 기본 1시간
+      rows.push(`DTSTART:${utc(new Date(st))}`,`DTEND:${utc(new Date(st+36e5))}`)}
+    else{const n=new Date(e.d);n.setDate(n.getDate()+1);rows.push(`DTSTART;VALUE=DATE:${ymd(e.d)}`,`DTEND;VALUE=DATE:${ymd(n)}`)}
+    rows.push(`SUMMARY:${esc(e.t+(e.time&&!t?` (${e.time})`:''))}`);
+    if(e.loc)rows.push(`LOCATION:${esc(e.loc)}`);
+    if(e.url)rows.push(`DESCRIPTION:${esc(e.url)}`);
+    rows.push('END:VEVENT');
+  });
+  return [...rows,'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
+}
+function downloadIcs(){
+  const ev=T[cur].ev(vals[cur]).filter(e=>e.d);
+  if(!ev.length)return toast('날짜를 먼저 입력해 주세요.');
+  const url=URL.createObjectURL(new Blob([buildIcs(ev)],{type:'text/calendar;charset=utf-8'}));
+  const a=make('a',{href:url,download:`일정-${iso(ev[0].d)}.ics`});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1e4);
+  toast(`일정 ${ev.length}건을 파일로 만들었습니다. 열면 캘린더에 추가됩니다.`);
+}
+
+/* ───────── 보관함 ───────── */
+function saveBox(){
+  const v=vals[cur],e=edits[ekey()],d=v.date||v.due||v.res;
+  const detail=[d&&parseISO(d)&&full(d),v.event||v.what||v.dept||(v.who&&names().length>1?`${names()[0]} 외 ${names().length-1}명`:v.who)].filter(Boolean).join(', ');
+  const item={id:Date.now(),k:cur,at:iso(new Date()),detail,v:{...v},e:e&&e.base===sig()?{...e,i:idx}:null};
+  const prev=box;box=[item,...box].slice(0,100);
+  if(!store('localStorage',BOX,box)){box=prev;return toast('이 브라우저에서는 저장할 수 없습니다.')}
+  boxInfo();toast('보관함에 넣었습니다.','보기',openBox);
+}
+function boxInfo(){$('boxInfo').textContent=box.length?`${box.length}건`:'비어 있음'}
+function openBox(){
+  $('boxNote').textContent=box.length?'누르면 그때 입력한 내용을 다시 불러옵니다. 이 브라우저에만 저장됩니다.':'아직 보관한 문안이 없습니다. 문안 아래의 보관 버튼을 누르면 여기에 쌓여 다음 회차에 다시 쓸 수 있습니다.';
+  $('boxList').hidden=!box.length;
+  $('boxList').replaceChildren(...box.filter(x=>T[x.k]).map(x=>make('li',{},
+    make('button',{type:'button',className:'open',onclick:()=>{
+      const old={cur,v:vals[x.k],edits};
+      vals[x.k]={...x.v};edits=Object.fromEntries(Object.entries(edits).filter(([k])=>!k.startsWith(x.k+'|')));
+      idx=0;if(x.e){const {i,...e}=x.e;idx=i;edits[x.k+'|'+i]=e}
+      $('boxDlg').close();show(x.k,true);
+      toast('보관한 내용을 불러왔습니다.','취소',()=>{vals[x.k]=old.v||{};edits=old.edits;show(old.cur)})}},
+      make('b',{textContent:T[x.k].name}),make('small',{textContent:[x.detail,`${x.at} 보관`].filter(Boolean).join(' · ')})),
+    make('button',{type:'button',className:'quiet',textContent:'삭제',onclick:()=>{const prev=box;box=box.filter(y=>y.id!==x.id);store('localStorage',BOX,box);boxInfo();openBox();
+      $('boxDlg').querySelector('.open,[data-close]').focus();
+      undoBox=prev}}))));
+  if(!$('boxDlg').open){undoBox=null;$('boxDlg').showModal()}
+}
+let undoBox=null;
+$('boxDlg').addEventListener('close',()=>{if(undoBox){const p=undoBox;undoBox=null;toast('보관한 문안을 삭제했습니다.','되돌리기',()=>{box=p;store('localStorage',BOX,box);boxInfo()})}});
+
+/* ───────── 내 정보 ───────── */
+function openMe(){$('meDlg').showModal();(ME.map($).find(x=>!x.value)||$('co')).focus()}
+function meInfo(){$('meInfo').textContent=[me('team'),me('name'),me('rank')].filter(Boolean).join(' ')||'입력해 주세요'}
+
+/* ───────── 연결 ───────── */
+for(const [k,t] of Object.entries(T)){
+  const b=make('button',{type:'button',textContent:t.name,onclick:()=>show(k)});b.dataset.k=k;
+  $(t.mail?'tabsMail':'tabsSms').append(b);
+}
+ME.forEach(k=>$(k).addEventListener('input',()=>{store('localStorage',KEY,Object.fromEntries(ME.map(i=>[i,$(i).value])));meInfo();render()}));
+for(const id of ['subj','body'])$(id).addEventListener('input',()=>{
+  const s=$('subj').value,b=$('body').value;
+  if(s===gen.s&&b===gen.b)delete edits[ekey()];else edits[ekey()]={base:sig(),s,b};
+  derived();store('sessionStorage',DRAFT,{cur,vals,edits})});
+$('copyBody').onclick=copyBody;
+$('copySubj').onclick=async()=>toast(await put('subj')?'제목을 복사했습니다.':'제목을 선택해 두었습니다. Ctrl+C를 눌러 주세요.');
+$('send').onclick=openApp;$('ics').onclick=downloadIcs;$('save').onclick=saveBox;
+$('openBox').onclick=openBox;$('openMe').onclick=openMe;
+$('clear').onclick=()=>{const k=cur,old=vals[k],oe=edits;delete vals[k];edits=Object.fromEntries(Object.entries(edits).filter(([x])=>!x.startsWith(k+'|')));show(k);
+  toast('입력을 비웠습니다.','되돌리기',()=>{vals[k]=old;edits=oe;show(k)})};
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.matches('[data-close]'))d.close()}));
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]'))return;
+  if(e.key==='Enter'){e.preventDefault();copyBody()}
+  else if(e.key.toLowerCase()==='s'){e.preventDefault();saveBox()}
+});
+boxInfo();meInfo();show(cur);
 </script>
 </body>
 </html>
