@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>안내 문안 생성기</title>
+<meta name="claude:search" content="이사회 자료 송부, 일정 확인, 방문 일정 등 업무용 한국어 메일과 문자 문안을 만드는 도구입니다. 날짜와 안건을 입력하면 요일을 붙인 정중한 문안이 완성되고, 복사해서 씁니다.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#17202e;--sub:#5d687a;--line:#dde1e8;--accent:#1d4e89;--soft:#e8eff8;--warn:#8a4b00;--warnbg:#fff3df}
+@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--ink:#e8ecf3;--sub:#9aa5b8;--line:#2b3444;--accent:#8ab8f0;--soft:#1f2c40;--warn:#ffcc80;--warnbg:#3a2a10}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0}
+p.lead{margin:4px 0 16px;color:var(--sub)}
+input,textarea,select,button{font:inherit;color:inherit}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+textarea{resize:vertical}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px}
+button[aria-pressed=true],button.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>안내 문안 생성기</h1>
+<p class="lead">왼쪽에 입력하면 오른쪽 문안이 바로 바뀝니다. 입력 내용은 외부로 전송되지 않습니다.</p>
+<style>
+#tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:10px}
+label>input,label>textarea{margin-top:3px;color:var(--ink)}
+details{margin-bottom:16px}summary{cursor:pointer;font-weight:600}
+.me{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+#warn div{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#msg{font-size:13px;color:var(--sub)}
+</style>
+<details class="card" id="meBox">
+<summary>내 정보 (한 번 입력하면 이 브라우저에 저장)</summary>
+<div class="me">
+<label>회사명<input id="co"></label>
+<label>팀<input id="team"></label>
+<label>이름<input id="name"></label>
+<label>직급<input id="rank"></label>
+<label>업무메일<input id="mail"></label>
+</div>
+</details>
+<nav id="tabs" aria-label="문안 종류"></nav>
+<div class="grid">
+<section class="card" id="form"></section>
+<section class="card">
+<div id="warn" aria-live="polite"></div>
+<label id="subjWrap">제목<input id="subj"></label>
+<label>본문 (직접 고칠 수 있고, 왼쪽 입력을 바꾸면 다시 만들어집니다)<textarea id="body" rows="22"></textarea></label>
+<div class="row">
+<button class="primary" id="copyBody">본문 복사</button>
+<button id="copySubj">제목 복사</button>
+<span id="msg" aria-live="polite"></span>
+</div>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const DAYS='일월화수목금토';
+// 주말 외 공휴일(대체 포함). 임시공휴일은 반영되지 않음
+const HOL={2026:'1-1 2-16 2-17 2-18 3-1 3-2 5-1 5-5 5-24 5-25 6-3 6-6 7-17 8-15 8-17 9-24 9-25 9-26 10-3 10-5 10-9 12-25',
+2027:'1-1 2-6 2-7 2-8 2-9 3-1 5-1 5-3 5-5 5-13 6-6 7-17 7-19 8-15 8-16 9-14 9-15 9-16 10-3 10-4 10-9 10-11 12-25 12-27'};
+const parseISO=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일(${DAYS[d.getDay()]})`;
+const full=s=>{const d=parseISO(s);return d?`${d.getFullYear()}년 ${md(d)}`:'○○○○년 ○월 ○일'};
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+let warns=[];
+function check(d,label,allowPast){
+  if(!d)return;
+  const h=HOL[d.getFullYear()];
+  if(d.getDay()%6===0)warns.push(`${label} ${md(d)}은 주말입니다.`);
+  else if(h&&h.split(' ').includes(`${d.getMonth()+1}-${d.getDate()}`))warns.push(`${label} ${md(d)}은 공휴일입니다.`);
+  else if(!h)warns.push(`${d.getFullYear()}년 공휴일은 확인하지 못합니다.`);
+  if(!allowPast&&d<today())warns.push(`${label} ${md(d)}은 이미 지난 날짜입니다.`);
+}
+const lines=s=>(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const me=k=>$(k).value.trim();
+const intro=()=>`안녕하십니까. ${me('co')||'○○○○'} ${me('team')||'○○팀'} ${me('name')||'○○○'} ${me('rank')||'○○'}입니다.`;
+const sign=()=>`감사합니다.\n\n${me('name')||'○○○'} 드림\n${[me('team'),me('rank')].filter(Boolean).join(' ')}${me('co')?' | '+me('co'):''}${me('mail')?'\n'+me('mail'):''}`;
+const who=v=>v.who?`${v.who} 이사님`:'이사님';
+const greet=()=>{const m=new Date().getMonth();return m===11?'한 해 마무리를 잘 하시길 기원합니다.':m===0?'새해에도 건강과 평안을 기원합니다.':'늘 건강하시길 기원합니다.'};
+const co=()=>me('co')?`[${me('co')}] `:'';
+
+const T={
+board:{name:'이사회 자료 송부',mail:true,
+ f:[['who','받는 분 성함 (비우면 "이사님")'],['date','개최일','date'],['place','장소'],['meet','회의체와 시간 (한 줄에 하나)','area','이사회 오전 10시'],['agenda','주요 안건 (한 줄에 하나)','area'],['zoom','Zoom 주소 (있을 때만)']],
+ make(v){const d=parseISO(v.date);check(d,'개최일');
+  const m=lines(v.meet),a=lines(v.agenda);
+  return [`${co()}${d?md(d)+' ':''}이사회 및 위원회 자료 송부`,
+`${who(v)}께,\n\n${intro()}\n\n아래와 같이 개최 예정인 회의의 자료를 송부드립니다.\n\n1. 일시: ${full(v.date)}\n${m.map(x=>'   - '+x).join('\n')}\n2. 장소: ${v.place||'○○○'}${v.zoom?'\n3. Zoom: '+v.zoom:''}${a.length?'\n\n[주요 안건]\n'+a.map((x,i)=>`${i+1}) ${x}`).join('\n'):''}\n\n검토 중 문의하실 사항이 있으시면 편하게 말씀 주십시오.\n${greet()}\n\n${sign()}`]}},
+year:{name:'일정 확인 요청',mail:true,
+ f:[['who','받는 분 성함 (비우면 "이사님")'],['year','일정 연도','text','2027'],['list','후보 일정 (한 줄에 "2/4 내용" 형식)','area'],['agm','정기주총일 (넣으면 2주·6주 전 기준 검산)','date'],['due','회신 기한','date']],
+ make(v){const y=+v.year,agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한');
+  const out=lines(v.list).map(l=>{const m=/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})일?\s*(?:\(([일월화수목금토])\))?\s*[:\-]?\s*(.*)$/.exec(l);
+   if(!m||!y){warns.push(`"${l}" 줄은 날짜를 읽지 못해 그대로 넣었습니다.`);return '- '+l}
+   const d=new Date(y,m[1]-1,+m[2]);
+   if(d.getMonth()!==m[1]-1){warns.push(`"${l}"은 없는 날짜입니다.`);return '- '+l}
+   if(m[3]&&m[3]!==DAYS[d.getDay()])warns.push(`${m[1]}/${m[2]}은 ${m[3]}요일이 아니라 ${DAYS[d.getDay()]}요일입니다.`);
+   check(d,'일정');
+   const w=/([26])주\s*전/.exec(m[4]);
+   if(w&&agm){const gap=Math.round((agm-d)/864e5),need=w[1]*7+1;if(gap<need)warns.push(`${md(d)}은 주총 ${gap}일 전입니다. ${w[1]}주 전 기준(${need}일 이상)에 못 미칩니다.`)}
+   if(due&&d<=due)warns.push(`${md(d)} 일정이 회신 기한보다 빠릅니다.`);
+   return `- ${md(d)}${m[4]?': '+m[4]:''}`});
+  return [`${co()}${y||''}년 일정 확인 요청`,
+`${who(v)}께,\n\n${intro()}\n\n${y||'○○○○'}년 일정을 조율하고자 아래와 같이 후보 일자를 안내드립니다. 참석이 어려우신 날짜가 있으시면 회신 주시면 감사하겠습니다. 회신 주신 의견을 반영하여 확정 일정을 다시 안내드리겠습니다.\n\n${out.join('\n')}\n\n회신은 가능하시다면 ${full(v.due)}까지 부탁드립니다.\n${greet()}\n\n${sign()}`]}},
+visit:{name:'방문 일정 문자',
+ f:[['who','받는 분 성함'],['period','방문 희망 시기','text','1월 초'],['why','방문 목적','text','서면결의 건']],
+ make(v){return ['',`${who(v)}, ${intro()}\n${v.why||'○○'} 관련하여 ${v.period||'○○'} 중 직접 찾아뵙고자 합니다. 해당 기간에 해외 일정이 있으신지 여쭙습니다.\n감사합니다.`]}},
+sign:{name:'서명·날인 요청 문자',
+ f:[['who','받는 분 성함'],['res','결의일','date'],['due','공시 기한','date'],['back','귀국·가능 시작일','date']],
+ make(v){const r=parseISO(v.res),d=parseISO(v.due),b=parseISO(v.back);check(d,'공시 기한');check(b,'방문 가능 시작일');
+  if(b&&d&&b>=d)warns.push('방문 가능 시작일이 공시 기한과 같거나 늦습니다.');
+  return ['',`${who(v)}, ${intro()}\n${r?md(r):'○월 ○일'} 이사회 결의 건은 ${d?md(d):'○월 ○일'} 전까지 공시가 필요합니다. ${b?md(b)+' 이후 ':''}직접 찾아뵙고 서명·날인을 받고자 하오니, 편하신 시간을 말씀해 주시면 감사하겠습니다.`]}},
+time:{name:'발표 시간 변경',mail:true,
+ f:[['event','행사명'],['date','행사일','date'],['old','기존 시간'],['neu','변경 시간']],
+ make(v){check(parseISO(v.date),'행사일');
+  return [`${co()}${v.event||'○○'} 발표 시간 변경 안내`,
+`안녕하십니까.\n${intro().replace('안녕하십니까. ','')}\n\n${v.event||'○○'} 발표 시간이 아래와 같이 변경되어 안내드립니다.\n\n- 일자: ${full(v.date)}\n- 기존: ${v.old||'○○:○○'}\n- 변경: ${v.neu||'○○:○○'}\n\n원활한 진행을 위해 변경된 일정을 다시 한번 확인해 주시면 감사하겠습니다.\n\n${sign()}`]}},
+abroad:{name:'해외 체류 중 연락',
+ f:[['who','받는 분 성함'],['ask','용건','area']],
+ make(v){return ['',`${who(v)}, ${intro()}\n해외 출장 중이신 것으로 알고 있으나 현지 시각을 정확히 알지 못해, 불편한 시간에 연락드렸다면 죄송합니다.\n${v.ask||'○○ 건으로 연락드립니다.'}\n편하실 때 확인해 주시면 감사하겠습니다.`]}}
+};
+
+const KEY='noticeMakerMe',ME=['co','team','name','rank','mail'];
+let cur='board',vals={};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ME.forEach(k=>$(k).value=s[k]||'')}catch(e){}
+
+function render(){
+  warns=[];
+  const t=T[cur],v=vals[cur];
+  const [s,b]=t.make(v);
+  $('subj').value=s;$('body').value=b;
+  $('subjWrap').hidden=$('copySubj').hidden=!t.mail;
+  $('warn').replaceChildren(...[...new Set(warns)].map(w=>Object.assign(document.createElement('div'),{textContent:'⚠ '+w})));
+  $('msg').textContent='';
+}
+function show(k){
+  cur=k;const v=vals[k]||(vals[k]={});
+  [...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  $('form').replaceChildren(...T[k].f.map(([id,label,type,def])=>{
+    const l=document.createElement('label');l.textContent=label;
+    const el=document.createElement(type==='area'?'textarea':'input');
+    el.id='f-'+id;
+    if(type==='area')el.rows=id==='list'?8:3;else el.type=type||'text';
+    if(v[id]===undefined)v[id]=def||'';
+    el.value=v[id];
+    el.addEventListener('input',()=>{v[id]=el.value;render()});
+    l.append(el);return l}));
+  render();
+}
+for(const [k,t] of Object.entries(T)){
+  const b=Object.assign(document.createElement('button'),{textContent:t.name,type:'button'});
+  b.dataset.k=k;b.onclick=()=>show(k);$('tabs').append(b);
+}
+ME.forEach(k=>$(k).addEventListener('input',()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ME.map(i=>[i,$(i).value]))))}catch(e){}
+  render()}));
+async function copy(id){
+  const el=$(id);
+  try{await navigator.clipboard.writeText(el.value);$('msg').textContent='복사했습니다.'}
+  catch(e){el.select();$('msg').textContent=document.execCommand('copy')?'복사했습니다.':'선택해 두었습니다. Ctrl+C를 눌러 주세요.'}
+}
+$('copyBody').onclick=()=>copy('body');
+$('copySubj').onclick=()=>copy('subj');
+function boot(d){
+  if(d&&d.vals){vals=d.vals;cur=d.cur||cur}
+  if(!ME.some(k=>$(k).value))$('meBox').open=true;
+  show(cur);
+}
+window.claude?.hot?.snapshot(()=>({cur,vals}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
