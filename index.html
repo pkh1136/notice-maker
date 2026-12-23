@@ -66,6 +66,7 @@ h1,h2,p,ul{margin:0}
 .f{grid-column:1/-1}.f.half{grid-column:span 1}
 .f label,.me label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 .f small{display:block;font-size:13px;color:var(--sub);margin-top:5px;line-height:1.45}
+.me small{display:block;font-size:13px;color:var(--sub);margin-top:5px;line-height:1.45}
 .f small.bad{color:var(--alert);font-weight:600}
 .f input,.f textarea,.me input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
 .f input{height:48px}
@@ -207,7 +208,7 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
     <div><label for="team">팀</label><input id="team" autocomplete="off"></div>
     <div><label for="name">이름</label><input id="name" autocomplete="off"></div>
     <div><label for="rank">직급</label><input id="rank" autocomplete="off"></div>
-    <div><label for="mail">업무메일</label><input id="mail" inputmode="email" autocomplete="off"></div>
+    <div><label for="mail">업무메일</label><input id="mail" inputmode="email" autocomplete="off" aria-describedby="mailH"><small id="mailH">서명에 들어가고, "메일로 열기"의 받는 사람이 됩니다.</small></div>
     <div><label for="dir">직통번호 (Dir)</label><input id="dir" inputmode="tel" autocomplete="off"></div>
     <div><label for="fax">팩스 (Fax)</label><input id="fax" inputmode="tel" autocomplete="off"></div>
     <div><label for="cp">휴대전화 (CP)</label><input id="cp" inputmode="tel" autocomplete="off"></div>
@@ -511,6 +512,7 @@ function show(k,keepIdx){
   $('sheet').classList.toggle('sms',!t.mail);
   $('subjRow').hidden=!t.mail;
   $('send').textContent=t.mail?'메일로 열기':'문자로 열기';
+  $('send').title=t.mail?'내 업무메일을 받는 사람으로 넣어 메일 앱을 엽니다':'';
   $('send').hidden=!t.mail&&!matchMedia('(pointer:coarse)').matches;
   $('ics').hidden=!t.ev;
   render();
@@ -540,15 +542,19 @@ async function copyBody(){
   if(list.length>1&&next>=0)toast(msg,`다음: ${list[next]}`,()=>{idx=next;render()});
   else toast(msg);
 }
+// 받는 사람은 '내 정보'의 업무메일입니다. 공개 저장소에 주소가 남지 않도록 코드에는 적지 않습니다
+const mailTo=()=>/^[^\s@,;?&]+@[^\s@,;?&]+\.[^\s@,;?&]+$/.test(me('mail'))?encodeURIComponent(me('mail')).replace('%40','@'):'';
 async function openApp(){
   const b=$('body').value,crlf=encodeURIComponent(b.replace(/\n/g,'\r\n'));
   if(!T[cur].mail){location.href='sms:?&body='+encodeURIComponent(b);return}
-  const s='mailto:?subject='+encodeURIComponent($('subj').value);
-  // 윈도우는 긴 mailto 주소를 잘라 버리므로, 길면 본문은 복사해 두고 제목만 넘깁니다
+  const to=mailTo();
+  if(!to)return toast(me('mail')?'내 정보의 업무메일 주소 형식을 확인해 주세요.':'받는 사람으로 넣을 업무메일이 아직 없습니다.','입력하기',()=>openMe('mail'));
+  const s='mailto:'+to+'?subject='+encodeURIComponent($('subj').value);
+  // 윈도우는 긴 mailto 주소를 잘라 버리므로, 길면 본문은 복사해 두고 받는 사람과 제목만 넘깁니다
   if((s+crlf).length<1900){location.href=s+'&body='+crlf;return}
   const ok=await put('body');
   location.href=s;
-  toast(ok?'본문이 길어 복사해 두었습니다. 메일 창에 Ctrl+V로 붙여 넣어 주세요.':'본문이 길어 제목만 넘겼습니다. 본문은 따로 복사해 주세요.');
+  toast(ok?'본문이 길어 복사해 두었습니다. 메일 창에 Ctrl+V로 붙여 넣어 주세요.':'본문이 길어 받는 사람과 제목만 넘겼습니다. 본문은 따로 복사해 주세요.');
 }
 
 /* ───────── 일정 파일(.ics) ───────── */
@@ -609,7 +615,7 @@ let undoBox=null;
 $('boxDlg').addEventListener('close',()=>{if(undoBox){const p=undoBox;undoBox=null;toast('보관한 문안을 삭제했습니다.','되돌리기',()=>{box=p;store('localStorage',BOX,box);boxInfo()})}});
 
 /* ───────── 내 정보 ───────── */
-function openMe(){$('meDlg').showModal();(ME.map($).find(x=>!x.value)||$('co')).focus()}
+function openMe(id){$('meDlg').showModal();(id&&$(id)||ME.map($).find(x=>!x.value)||$('co')).focus()}
 function meInfo(){$('meInfo').textContent=[me('team'),me('name'),me('rank')].filter(Boolean).join(' ')||'입력해 주세요'}
 
 /* ───────── 연결 ───────── */
@@ -625,7 +631,7 @@ for(const id of ['subj','body'])$(id).addEventListener('input',()=>{
 $('copyBody').onclick=copyBody;
 $('copySubj').onclick=async()=>toast(await put('subj')?'제목을 복사했습니다.':'제목을 선택해 두었습니다. Ctrl+C를 눌러 주세요.');
 $('send').onclick=openApp;$('ics').onclick=downloadIcs;$('save').onclick=saveBox;
-$('openBox').onclick=openBox;$('openMe').onclick=openMe;
+$('openBox').onclick=openBox;$('openMe').onclick=()=>openMe();
 $('clear').onclick=()=>{const k=cur,old=vals[k],oe=edits;delete vals[k];edits=Object.fromEntries(Object.entries(edits).filter(([x])=>!x.startsWith(k+'|')));show(k);
   toast('입력을 비웠습니다.','되돌리기',()=>{vals[k]=old;edits=oe;show(k)})};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.matches('[data-close]'))d.close()}));
