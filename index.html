@@ -46,6 +46,9 @@ details{margin-bottom:16px}summary{cursor:pointer;font-weight:600}
 <label>이름<input id="name"></label>
 <label>직급<input id="rank"></label>
 <label>업무메일<input id="mail"></label>
+<label>직통번호 (Dir)<input id="dir"></label>
+<label>팩스 (Fax)<input id="fax"></label>
+<label>휴대전화 (CP)<input id="cp"></label>
 </div>
 </details>
 <nav id="tabs" aria-label="문안 종류"></nav>
@@ -90,13 +93,38 @@ const who=v=>v.who?`${v.who} 이사님`:'이사님';
 const greet=()=>{const m=new Date().getMonth();return m===11?'한 해 마무리를 잘 하시길 기원합니다.':m===0?'새해에도 건강과 평안을 기원합니다.':'늘 건강하시길 기원합니다.'};
 const co=()=>me('co')?`[${me('co')}] `:'';
 
+function parseAgenda(text){
+  const secs=[];let sec=null,grp=null,item=null;
+  for(const l of lines(text)){
+    let m;
+    if(l[0]==='#'){sec={name:l.slice(1).trim(),groups:[]};secs.push(sec);grp=item=null}
+    else if(!sec){warns.push('안건은 "# 이사회"처럼 회의체 줄부터 시작해 주세요.');sec={name:'이사회',groups:[]};secs.push(sec);grp={type:'보고',items:[item={t:l,sub:[]}]};sec.groups.push(grp)}
+    else if(m=/^\[\s*(결의|보고|교육)(?:사항)?\s*\]$/.exec(l)){grp={type:m[1],items:[]};sec.groups.push(grp);item=null}
+    else{
+      if(!grp){grp={type:'보고',items:[]};sec.groups.push(grp)}
+      if(/^[-·]/.test(l)&&item)item.sub.push(l.replace(/^[-·]\s*/,''));
+      else grp.items.push(item={t:l.replace(/^\d+[.)]\s*/,''),sub:[]});
+    }
+  }
+  return secs;
+}
+const groupName=t=>t==='교육'?'교육':t+'사항';
+function sectionText(sec){
+  const count=sec.name.startsWith('부문별')?'':sec.groups.filter(g=>g.type!=='교육'&&g.items.length).map(g=>`${groupName(g.type)} ${g.items.length}건`).join(', ');
+  return `■ ${sec.name}${count?` [${count}]`:''}\n`+sec.groups.map(g=>`   ◇ ${groupName(g.type)}\n`+g.items.map((it,i)=>`        ${i+1}. ${it.t}`+it.sub.map(x=>`\n            - ${x}`).join('')).join(g.items.some(x=>x.sub.length)?'\n\n':'\n')).join('\n\n');
+}
+const boardSign=()=>[[me('team'),me('name')||'○○○',me('rank')].filter(Boolean).join(' '),me('dir')&&'Dir  '+me('dir'),me('fax')&&'Fax '+me('fax'),me('cp')&&'CP  '+me('cp')].filter(Boolean).join('\n');
+
 const T={
 board:{name:'이사회 자료 송부',mail:true,
- f:[['who','받는 분 성함 (비우면 "이사님")'],['date','개최일','date'],['place','장소'],['meet','회의체와 시간 (한 줄에 하나)','area','이사회 오전 10시'],['agenda','주요 안건 (한 줄에 하나)','area'],['zoom','Zoom 주소 (있을 때만)']],
+ f:[['date','개최일','date'],['time','시작 시간','text','오전 9시'],['agenda','안건 (# 회의체, [결의]·[보고]·[교육], 한 줄에 안건 하나, 세부 내용은 - 로 시작)','area'],['zoom','Zoom 주소 (비우면 넣지 않음)']],
  make(v){const d=parseISO(v.date);check(d,'개최일');
-  const m=lines(v.meet),a=lines(v.agenda);
-  return [`${co()}${d?md(d)+' ':''}이사회 및 위원회 자료 송부`,
-`${who(v)}께,\n\n${intro()}\n\n아래와 같이 개최 예정인 회의의 자료를 송부드립니다.\n\n1. 일시: ${full(v.date)}\n${m.map(x=>'   - '+x).join('\n')}\n2. 장소: ${v.place||'○○○'}${v.zoom?'\n3. Zoom: '+v.zoom:''}${a.length?'\n\n[주요 안건]\n'+a.map((x,i)=>`${i+1}) ${x}`).join('\n'):''}\n\n검토 중 문의하실 사항이 있으시면 편하게 말씀 주십시오.\n${greet()}\n\n${sign()}`]}},
+  const day=d?`${d.getMonth()+1}/${d.getDate()}(${DAYS[d.getDay()]})`:'○/○(○)';
+  const secs=parseAgenda(v.agenda),names=secs.map(x=>x.name);
+  const label=names.some(n=>n!=='이사회')?'이사회 및 위원회':'이사회';
+  const order=names.length>1?`\n\n금번 ${label}에서는 ${names.join(', ')} 순으로 진행됩니다.`:'';
+  return [`${co()}${day} ${label} 자료 송부`,
+`안녕하십니까, ${me('co')||'○○○○'} ${me('team')||'○○팀'}입니다.\n${day} ${v.time||'○○시'}에 진행되는 ${label} 자료를 송부드립니다.${order}${secs.length?'\n\n'+secs.map(sectionText).join('\n\n'):''}${v.zoom?'\n\n■ Zoom: '+v.zoom:''}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]}},
 year:{name:'일정 확인 요청',mail:true,
  f:[['who','받는 분 성함 (비우면 "이사님")'],['year','일정 연도','text','2027'],['list','후보 일정 (한 줄에 "2/4 내용" 형식)','area'],['agm','정기주총일 (넣으면 2주·6주 전 기준 검산)','date'],['due','회신 기한','date']],
  make(v){const y=+v.year,agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한');
@@ -130,7 +158,7 @@ abroad:{name:'해외 체류 중 연락',
  make(v){return ['',`${who(v)}, ${intro()}\n해외 출장 중이신 것으로 알고 있으나 현지 시각을 정확히 알지 못해, 불편한 시간에 연락드렸다면 죄송합니다.\n${v.ask||'○○ 건으로 연락드립니다.'}\n편하실 때 확인해 주시면 감사하겠습니다.`]}}
 };
 
-const KEY='noticeMakerMe',ME=['co','team','name','rank','mail'];
+const KEY='noticeMakerMe',ME=['co','team','name','rank','mail','dir','fax','cp'];
 let cur='board',vals={};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ME.forEach(k=>$(k).value=s[k]||'')}catch(e){}
 
@@ -150,7 +178,8 @@ function show(k){
     const l=document.createElement('label');l.textContent=label;
     const el=document.createElement(type==='area'?'textarea':'input');
     el.id='f-'+id;
-    if(type==='area')el.rows=id==='list'?8:3;else el.type=type||'text';
+    if(type==='area')el.rows=id==='list'?8:id==='agenda'?14:3;else el.type=type||'text';
+    if(id==='agenda')el.placeholder='# 이사회\n[결의]\n○○ 승인의 건\n[보고]\n○○ 현황\n\n# 부문별 주요사항 보고\n[보고]\n○○실\n- 주요 추진 계획';
     if(v[id]===undefined)v[id]=def||'';
     el.value=v[id];
     el.addEventListener('input',()=>{v[id]=el.value;render()});
