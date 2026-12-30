@@ -31,7 +31,7 @@
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
-input,textarea,button{font:inherit;color:inherit}
+input,textarea,button,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--act);outline-offset:2px}
 h1,h2,p,ul{margin:0}
@@ -128,6 +128,13 @@ button.seal{border:0;padding:0;position:relative}
 .bar .count{margin-left:auto;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 
 /* 창·알림 */
+.me .wide{grid-column:1/-1}
+.me textarea,.me select,#boxQ,#boxList input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+.me textarea{display:block;resize:vertical}
+#boxQ{margin-bottom:10px}#boxList input{flex:1}
+#holH.bad,#boxSay.bad{color:var(--alert)}
+#boxSay{color:var(--ink);font-weight:600;margin:12px 0 4px}#boxSay:empty{margin:0}
+#boxDlg .end{flex-wrap:wrap;margin-top:0}
 dialog{border:0;border-radius:12px;padding:28px;width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 48px);background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
 dialog::backdrop{background:rgba(8,20,27,.55)}
 dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
@@ -231,6 +238,7 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
     <div><label for="dir">직통번호 (Dir)</label><input id="dir" inputmode="tel" autocomplete="off"></div>
     <div><label for="fax">팩스 (Fax)</label><input id="fax" inputmode="tel" autocomplete="off"></div>
     <div><label for="cp">휴대전화 (CP)</label><input id="cp" inputmode="tel" autocomplete="off"></div>
+    <div class="wide"><label for="hol">회사 휴무일</label><textarea id="hol" rows="3" aria-describedby="holH" placeholder="5/4 창립기념일&#10;2026-12-31 연말 휴장일"></textarea><small id="holH"></small></div>
   </div>
   <div class="end"><button type="button" class="btn main" data-close>완료</button></div>
 </dialog>
@@ -257,8 +265,27 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
 <dialog id="boxDlg" aria-labelledby="boxT">
   <h2 id="boxT">보관함</h2>
   <p id="boxNote"></p>
+  <input id="boxQ" type="search" placeholder="문안 종류나 내용으로 찾기" aria-label="보관함 검색" autocomplete="off">
   <ul id="boxList"></ul>
-  <div class="end"><button type="button" class="btn" data-close>닫기</button></div>
+  <p id="boxSay" role="status"></p>
+  <p>백업 파일에는 받는 분 이름과 문안 내용이 들어갈 수 있습니다.</p>
+  <div class="end"><button type="button" class="btn" id="boxWipe">전체 삭제</button><button type="button" class="btn" id="boxOut">파일로 백업</button><button type="button" class="btn" id="boxIn">불러오기</button><button type="button" class="btn" data-close>닫기</button></div>
+  <input type="file" id="boxFile" accept=".json,application/json" hidden>
+</dialog>
+
+<dialog id="askDlg" aria-labelledby="askText">
+  <h2 id="askText"></h2>
+  <div class="end"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn main" id="askYes">모두 삭제</button></div>
+</dialog>
+
+<dialog id="icsDlg" aria-labelledby="icsT">
+  <h2 id="icsT">일정 파일</h2>
+  <p>"14시~16시"처럼 끝 시간을 적었으면 그 시간을 씁니다. "1시간 전" 알림은 시간이 있는 일정에만 들어갑니다.</p>
+  <div class="me">
+    <div><label for="dur">소요 시간</label><select id="dur"><option value="30">30분</option><option value="60">1시간</option><option value="90">1시간 30분</option><option value="120">2시간</option></select></div>
+    <div><label for="alarm">미리 알림</label><select id="alarm"><option value="">없음</option><option value="-P1D">1일 전</option><option value="-PT1H">1시간 전</option></select></div>
+  </div>
+  <div class="end"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn main" id="icsGo">파일 만들기</button></div>
 </dialog>
 
 <div id="toast" role="status" hidden><span></span><button type="button" class="link" hidden></button></div>
@@ -286,7 +313,17 @@ const full=s=>{const d=parseISO(s);return d?`${d.getFullYear()}년 ${md(d)}`:'�
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
 const gap=(a,b)=>Math.round((b-a)/864e5);
 const isHol=d=>(HOL[d.getFullYear()]||'').split(' ').includes(`${d.getMonth()+1}-${d.getDate()}`);
-const isOff=d=>d.getDay()%6===0||isHol(d);
+// 내 정보의 회사 휴무일: "2026-12-31 휴장일"(그해만) 또는 "5/4 창립기념일"(매년)
+function companyDays(){
+  const days=new Set(),bad=[];
+  for(const l of ($('hol').value||'').split('\n').map(x=>x.trim()).filter(Boolean)){
+    const m=/^(?:(20\d\d)\s*[-./년]\s*)?(\d{1,2})\s*[-./월]\s*(\d{1,2})(?!\d)/.exec(l),x=m&&new Date(+(m[1]||2028),m[2]-1,+m[3]);
+    if(x&&x.getMonth()===m[2]-1)days.add(`${m[1]||'*'}-${+m[2]}-${+m[3]}`);else bad.push(l);
+  }
+  return {days,bad};
+}
+const isCompanyOff=d=>{const {days}=companyDays(),k=`-${d.getMonth()+1}-${d.getDate()}`;return days.has(d.getFullYear()+k)||days.has('*'+k)};
+const isOff=d=>d.getDay()%6===0||isHol(d)||isCompanyOff(d);
 const workday=(d,step)=>{const x=new Date(d);do x.setDate(x.getDate()+step);while(isOff(x));return x};
 function parseTime(s){ // 오전·오후가 분명하지 않으면 추측하지 않고 null
   const m=/(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시\s*(?:(\d{1,2})\s*분|(반))?)/.exec(s||'');
@@ -300,18 +337,47 @@ function parseTime(s){ // 오전·오후가 분명하지 않으면 추측하지 
 /* ───────── 확인할 점 ───────── */
 let warns=[];
 const warn=(text,bad=true,fix)=>{if(!warns.some(w=>w.text===text))warns.push({text,bad,fix})};
-const checkTime=(s,label)=>{if((s||'').trim()&&!parseTime(s))warn(`${label}: 시간을 읽지 못했습니다. '오후 2시'나 '14:00'처럼 적어 주세요.`)};
+// "14시~16시", "오후 2시~4시", "14~16시"는 시작과 끝을 함께 읽습니다
+function parseRange(s){
+  const [a,b]=(s||'').replace(/(\d{1,2})\s*([~∼～\-–])\s*(?=\d{1,2}\s*시)/,(m,h,x)=>h+'시'+x).split(/[~∼～\-–]|부터/);
+  const start=parseTime(a);if(!start)return {start:parseTime(s),end:null};
+  if(!b||!/\d/.test(b))return {start,end:null};
+  const ap=/오전|오후/.exec(a),own=/오전|오후/.test(b);
+  let end=parseTime(!own&&ap?ap[0]+' '+b:b);
+  const mins=t=>t[0]*60+t[1];
+  if(end&&!own&&mins(end)<=mins(start)&&end[0]<12)end=[end[0]+12,end[1]];
+  return {start,end:end&&mins(end)>mins(start)?end:null,badEnd:!end||mins(end)<=mins(start)};
+}
+const checkTime=(s,label)=>{const r=parseRange(s);if((s||'').trim()&&(!r.start||r.badEnd))warn(`${label}: 시간을 읽지 못했습니다. '오후 2시'나 '14:00'처럼 적어 주세요.`)};
 // field를 주면 '가까운 영업일로 바꾸기' 버튼이 붙습니다. step: 1 다음 영업일, -1 직전 영업일
 function check(d,label,field,step=1){
   if(!d)return;
   const y=d.getFullYear();
   if(isOff(d)){
     const w=workday(d,step),fix=field&&{label:`${slash(w)}로 바꾸기`,run:()=>setField(field,iso(w))};
-    warn(`${label} ${md(d)}은 ${d.getDay()%6===0?'주말':'공휴일'}입니다.`,true,fix);
+    warn(`${label} ${md(d)}은 ${d.getDay()%6===0?'주말':isHol(d)?'공휴일':'회사 휴무일'}입니다.`,true,fix);
   }else if(!HOL[y])warn(`${y}년 공휴일은 확인하지 못합니다.`,false);
   if(HOL_DRAFT.includes(y))warn(`${y}년 공휴일은 정부 발표 전 예상치로 확인했습니다.`,false);
   if(d<today())warn(`${label} ${md(d)}은 이미 지난 날짜입니다.`);
 }
+
+/* ───────── 개인정보 형식 ───────── */
+const digits=s=>s.replace(/\D/g,'').replace(/^82(?=1)/,'0');
+function personal(text){
+  // Zoom 주소·회의 ID와 내 정보의 번호는 제외합니다
+  const zoom=(vals[cur]?.zoom||'').trim();
+  if(zoom)text=text.split(zoom).join(' ');
+  text=text.replace(/https?:\/\/\S*zoom\S*/gi,' ').replace(/(회의\s*ID|Meeting\s*ID)\s*[:：]?\s*[\d -]+/gi,' ');
+  const own=['dir','fax','cp'].map(k=>digits(me(k))).filter(Boolean),found=new Set();
+  const take=(re,name,ok=()=>true)=>{text=text.replace(re,(m,pre,num)=>{if(own.includes(digits(num)))return pre+' ';if(!ok(num))return m;found.add(name);return pre+' '})};
+  take(/(^|\D)(\d{6}\s?-?\s?[1-8]\d{6})(?!\d)/g,'주민등록번호');
+  take(/(^|\D)(\d{4}[- ]\d{4}[- ]\d{4}[- ]\d{4})(?!\d)/g,'카드번호');
+  take(/(^|[^\d-])((?:\+82[- .]?1|01)[016789][- .]?\d{3,4}[- .]?\d{4})(?![\d-])/g,'휴대전화 번호');
+  take(/(^|[^\d-])(\d{2,6}(?:-\d{2,8}){2,3})(?![\d-])/g,'계좌번호',n=>{const c=digits(n).length;return c>=10&&c<=16&&!/^0\d{1,2}-\d{3,4}-\d{4}$/.test(n)&&!/^20\d\d-\d\d-\d\d/.test(n)});
+  take(/(^|[^A-Za-z0-9])([MSRODG](?:\d{8}|\d{3}[A-Z]\d{4}))(?![A-Za-z0-9])/g,'여권번호');
+  return [...found];
+}
+const piiNote=(s=$('subj').value,b=$('body').value)=>{const f=personal(s+'\n'+b);return f.length?` ${f.join(', ')}로 보이는 내용이 들어 있습니다.`:''};
 
 /* ───────── 문안 조각 ───────── */
 const lines=s=>(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
@@ -398,14 +464,14 @@ const nextMonth=()=>`${(new Date().getMonth()+1)%12+1}월 초`;
 
 const T={
 board:{name:'이사회 자료 송부',mail:true,desc:'회의 안건을 정리해 자료와 함께 보냅니다.',
- f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],AGENDA,['zoom','Zoom 주소',{hint:'비우면 넣지 않습니다.'}]],
+ f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],['place','장소',{hint:'비우면 넣지 않습니다.'}],AGENDA,['zoom','Zoom 주소',{hint:'비우면 넣지 않습니다.'}]],
  make(v){const d=parseISO(v.date);check(d,'개최일','date');checkTime(v.time,'시작 시간');const a=agendaInfo(v.agenda);
   return [`${co()}${slash(d)} ${a.label} 자료 송부`,
-`${teamHi()}\n${slash(d)} ${v.time||'○○시'}에 진행되는 ${a.label} 자료를 송부드립니다.${a.order}${a.text}${v.zoom?'\n\n■ Zoom: '+v.zoom:''}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]},
- ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,url:v.zoom}]},
+`${teamHi()}\n${slash(d)} ${v.time||'○○시'}에 진행되는 ${a.label} 자료를 송부드립니다.${a.order}${a.text}${[v.place&&'■ 장소: '+v.place,v.zoom&&'■ Zoom: '+v.zoom].filter(Boolean).map((x,i)=>(i?'\n':'\n\n')+x).join('')}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]},
+ ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,loc:v.place,url:v.zoom}]},
 
 notice:{name:'이사회 소집 통지',mail:true,desc:'일시와 장소, 안건을 알리고 참석 여부를 묻습니다.',
- f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],['place','장소',{req:1}],AGENDA,['due','참석 회신 기한',{type:'date',hint:'비우면 넣지 않습니다.'}]],
+ f:[['date','개최일',{type:'date',half:1,req:1,note:d=>`1주 전 통지 기준: ${md(new Date(d.getFullYear(),d.getMonth(),d.getDate()-8))}까지 (정관의 단축 규정 확인)`}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],['place','장소',{req:1}],AGENDA,['due','참석 회신 기한',{type:'date',hint:'비우면 넣지 않습니다.'}]],
  make(v){const d=parseISO(v.date),due=parseISO(v.due);check(d,'개최일','date');check(due,'회신 기한','due',-1);checkTime(v.time,'시작 시간');
   const g=d&&gap(today(),d);
   if(d&&g>=0&&g<8)warn(`오늘 통지하면 개최일까지 ${g}일입니다. 상법상 소집통지는 1주 전이 원칙이니 정관의 단축 규정을 확인해 주세요.`);
@@ -478,7 +544,8 @@ abroad:{name:'해외 체류 중 연락',desc:'출장 중인 분께 시차에 대
 
 /* ───────── 저장 ─────────
    내 정보·보관함: localStorage(계속 유지) / 작성 중 내용: sessionStorage(탭을 닫으면 삭제) */
-const KEY='noticeMakerMe',BOX='noticeMakerBox',DRAFT='noticeMakerDraft',ME=['co','team','name','rank','mail','dir','fax','cp','web'];
+const HOL_HINT='한 줄에 하나씩 적습니다. 연도를 빼면 매년 적용됩니다.';
+const KEY='noticeMakerMe',BOX='noticeMakerBox',DRAFT='noticeMakerDraft',ME=['co','team','name','rank','mail','dir','fax','cp','web','hol'];
 const saveDraft=()=>store('sessionStorage',DRAFT,{cur,vals,edits,addr});
 const load=(st,k,def)=>{try{return JSON.parse(window[st].getItem(k))||def}catch(e){return def}};
 const store=(st,k,v)=>{try{window[st].setItem(k,JSON.stringify(v));return true}catch(e){return false}};
@@ -533,8 +600,7 @@ function derived(){
   const t=T[cur],v=vals[cur],b=$('body').value,s=$('subj').value,e=edits[ekey()];
   $('shade').replaceChildren(...b.split(/(○+)/).map((p,i)=>i%2?make('mark',{textContent:p}):p),'\n');
   const items=[];
-  if(/(^|\D)\d{6}\s?-?\s?[1-8]\d{6}(?!\d)/.test(s+'\n'+b))items.push({text:'주민등록번호 형식의 번호가 들어 있습니다. 보내기 전에 지워 주세요.',bad:true});
-  if(/(^|\D)\d{4}[- ]\d{4}[- ]\d{4}[- ]\d{4}(?!\d)/.test(s+'\n'+b))items.push({text:'카드번호 형식의 번호가 들어 있습니다. 보내기 전에 지워 주세요.',bad:true});
+  for(const n of personal(s+'\n'+b))items.push({text:`${n} 형식의 내용이 들어 있습니다. 보내기 전에 확인해 주세요.`,bad:true});
   items.push(...warns);
   if(e&&e.base!==sig())items.push({text:'입력이 바뀌어 문안을 새로 만들었습니다.',fix:{label:'직접 고친 문안 되살리기',run:()=>{e.base=sig();render()}}});
   else if(e)items.push({text:'직접 고친 문안입니다.',fix:{label:'원래 문안으로',run:()=>{const k=ekey();delete edits[k];render();toast('원래 문안으로 되돌렸습니다.','취소',()=>{edits[k]=e;render()})}}});
@@ -556,6 +622,7 @@ function hints(){
     const g=gap(today(),d);
     h.textContent=`${DAYS[d.getDay()]}요일, ${g===0?'오늘':g>0?`${g}일 뒤`:`${-g}일 전`}`;
     h.className=isOff(d)?'bad':'';
+    if(o.note)h.append(make('br'),o.note(d));
   }
 }
 function setField(id,value){vals[cur][id]=value;$('f-'+id).value=value;render()}
@@ -618,20 +685,20 @@ async function copyBody(){
   if(!await put('body'))return toast('복사하지 못했습니다. 본문을 선택해 두었으니 Ctrl+C를 눌러 주세요.');
   if(n)markDone(n);
   render();
-  const msg=(list.length>1?`${n} 문안을 복사했습니다.`:'본문을 복사했습니다.')+(blank?' 채우지 않은 ○ 표시가 남아 있습니다.':'');
+  const msg=(list.length>1?`${n} 문안을 복사했습니다.`:'본문을 복사했습니다.')+(blank?' 채우지 않은 ○ 표시가 남아 있습니다.':'')+piiNote();
   const next=list.findIndex(x=>!isDone(x));
   if(list.length>1&&next>=0)toast(msg,`다음: ${list[next]}`,()=>{idx=next;render()});
   else toast(msg);
 }
 function openApp(){
-  if(!T[cur].mail){location.href='sms:?&body='+encodeURIComponent($('body').value);return}
+  if(!T[cur].mail){if(piiNote())toast(piiNote().trim());location.href='sms:?&body='+encodeURIComponent($('body').value);return}
   // 받는 사람은 '내 정보'의 업무메일로 시작합니다. 공개 저장소에 주소가 남지 않도록 코드에는 적지 않습니다
   const a=addr[cur]||{};
   $('mTo').value=a.to??me('mail');$('mCc').value=a.cc||'';
   $('mSubj').value=$('subj').value;$('mBody').value=$('body').value;
   const bad=document.querySelectorAll('.checks .bad').length,blank=/○/.test($('mSubj').value+$('mBody').value);
-  $('mWarn').hidden=!bad&&!blank;
-  $('mWarn').textContent=[blank&&'채우지 않은 ○ 표시가 남아 있습니다.',bad&&`확인할 점이 ${bad}건 있습니다.`].filter(Boolean).join(' ');
+  const pii=piiNote().trim();$('mWarn').hidden=!bad&&!blank&&!pii;
+  $('mWarn').textContent=[blank&&'채우지 않은 ○ 표시가 남아 있습니다.',bad&&`확인할 점이 ${bad}건 있습니다.`,pii].filter(Boolean).join(' ');
   document.querySelectorAll('[data-copy]').forEach(b=>b.textContent='복사');
   say('');$('mailDlg').showModal();$('mTo').focus();
 }
@@ -669,69 +736,134 @@ async function viaApp(){
 }
 
 /* ───────── 일정 파일(.ics) ───────── */
-function buildIcs(events){
+function buildIcs(events,{dur=60,alarm=''}={}){
   const esc=s=>String(s).replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
   const fold=l=>{let out='',n=0;for(const c of l){const w=c.codePointAt(0)>0xffff?4:c>'\u07ff'?3:c>'\u007f'?2:1;if(n+w>73){out+='\r\n ';n=1}out+=c;n+=w}return out};
   const utc=d=>d.toISOString().replace(/[-:]|\.\d+/g,''),ymd=d=>iso(d).replace(/-/g,'');
   const rows=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//notice-maker//KO','CALSCALE:GREGORIAN'];
   events.forEach((e,i)=>{
-    const t=parseTime(e.time);
+    const {start:t,end:te}=parseRange(e.time);
     rows.push('BEGIN:VEVENT',`UID:${Date.now()}-${i}@notice-maker`,`DTSTAMP:${utc(new Date())}`);
     if(t){const st=Date.UTC(e.d.getFullYear(),e.d.getMonth(),e.d.getDate(),t[0]-9,t[1]); // 한국 시간 기준, 기본 1시간
-      rows.push(`DTSTART:${utc(new Date(st))}`,`DTEND:${utc(new Date(st+36e5))}`)}
+      rows.push(`DTSTART:${utc(new Date(st))}`,`DTEND:${utc(new Date(te?Date.UTC(e.d.getFullYear(),e.d.getMonth(),e.d.getDate(),te[0]-9,te[1]):st+dur*6e4))}`)}
     else{const n=new Date(e.end||e.d);n.setDate(n.getDate()+1);rows.push(`DTSTART;VALUE=DATE:${ymd(e.d)}`,`DTEND;VALUE=DATE:${ymd(n)}`)}
     rows.push(`SUMMARY:${esc(e.t+(e.time&&!t?` (${e.time})`:''))}`);
     if(e.loc)rows.push(`LOCATION:${esc(e.loc)}`);
     if(e.url)rows.push(`DESCRIPTION:${esc(e.url)}`);
+    // 종일 일정에는 "1시간 전"이 전날 밤이 되므로 넣지 않습니다
+    if(alarm==='-P1D'||(alarm==='-PT1H'&&t))rows.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${esc(e.t)}`,`TRIGGER:${alarm}`,'END:VALARM');
     rows.push('END:VEVENT');
   });
   return [...rows,'END:VCALENDAR'].map(fold).join('\r\n')+'\r\n';
 }
-function downloadIcs(){
-  const ev=T[cur].ev(vals[cur]).filter(e=>e.d);
-  if(!ev.length)return toast('날짜를 먼저 입력해 주세요.');
-  const url=URL.createObjectURL(new Blob([buildIcs(ev)],{type:'text/calendar;charset=utf-8'}));
-  const a=make('a',{href:url,download:`일정-${iso(ev[0].d)}.ics`});
+const icsEvents=()=>T[cur].ev(vals[cur]).filter(e=>e.d);
+function download(name,text,type){
+  const url=URL.createObjectURL(new Blob([text],{type}));
+  const a=make('a',{href:url,download:name});
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1e4);
+}
+const ICS='noticeMakerIcs';
+function openIcs(){
+  if(!icsEvents().length)return toast('날짜를 먼저 입력해 주세요.');
+  const o=load('localStorage',ICS,{});$('dur').value=o.dur||'60';$('alarm').value=o.alarm||'';
+  $('icsDlg').showModal();
+}
+function downloadIcs(){
+  const ev=icsEvents(),o={dur:$('dur').value,alarm:$('alarm').value};
+  store('localStorage',ICS,o);$('icsDlg').close();
+  download(`일정-${iso(ev[0].d)}.ics`,buildIcs(ev,{dur:+o.dur,alarm:o.alarm}),'text/calendar;charset=utf-8');
   toast(`일정 ${ev.length}건을 파일로 만들었습니다. 열면 캘린더에 추가됩니다.`);
 }
 
 /* ───────── 보관함 ───────── */
+const MAX=100;
+// total: 자르기 전 건수
+const limitNote=total=>total>MAX?` ${MAX}건을 넘어 오래된 ${total-MAX}건을 지웠습니다.`:total>=90?` 보관함이 ${total}건입니다. ${MAX}건을 넘으면 오래된 것부터 지워집니다.`:'';
+const byNew=(a,b)=>b.id-a.id;
+function itemText(x){return [T[x.k].name,x.label,x.detail,...Object.values(x.v||{}),x.e?.s,x.e?.b].join('\n').toLowerCase()}
+function rename(x,row){
+  const input=make('input',{value:x.label||'',placeholder:'예: 2월 정기이사회',maxLength:60});input.setAttribute('aria-label','보관 항목 이름');
+  const done=()=>{const now=readBox(),t=now.find(y=>y.id===x.id);if(t){t.label=input.value.trim();box=now;store('localStorage',BOX,box)}openBox()};
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();done()}};
+  row.replaceChildren(input,make('button',{type:'button',className:'quiet',textContent:'저장',onclick:done}));input.focus();
+}
+function backup(){
+  box=readBox();if(!box.length)return say2('백업할 항목이 없습니다.');
+  download(`보관함-백업-${iso(today())}.json`,JSON.stringify({app:'notice-maker',version:1,items:box},null,1),'application/json');
+  say2(`${box.length}건을 파일로 만들었습니다. 받는 분 이름이 들어 있을 수 있으니 보관에 주의해 주세요.`);
+}
+// 형식이 맞는 값만 새 객체로 옮깁니다
+function clean(x){
+  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o),str=v=>typeof v==='string';
+  if(!obj(x)||!Number.isFinite(x.id)||!Object.hasOwn(T,x.k)||!obj(x.v)||!Object.values(x.v).every(str))return null;
+  let e=null;
+  if(x.e){if(!obj(x.e)||![x.e.base,x.e.s,x.e.b].every(str))return null;
+    e={base:x.e.base,s:x.e.s,b:x.e.b,i:Number.isInteger(x.e.i)?x.e.i:0};if(str(x.e.n))e.n=x.e.n}
+  return {id:x.id,k:x.k,at:str(x.at)?x.at:'',detail:str(x.detail)?x.detail:'',label:str(x.label)?x.label:'',v:{...x.v},e};
+}
+async function restore(file){
+  let data;try{if(file.size>5e6)throw 0;data=JSON.parse(await file.text())}catch(e){return say2('읽을 수 없는 파일입니다. 백업한 JSON 파일을 골라 주세요.',true)}
+  if(data?.app!=='notice-maker'||!Array.isArray(data.items))return say2('이 도구의 백업 파일이 아닙니다.',true);
+  const now=readBox(),key=x=>JSON.stringify([x.k,x.v,x.e?[x.e.s,x.e.b]:null]);
+  const ids=new Set(now.map(x=>x.id)),seen=new Set(now.map(key));
+  let added=0,dup=0,bad=0;
+  for(const raw of data.items){
+    const x=clean(raw);if(!x){bad++;continue}
+    if(seen.has(key(x))){dup++;continue}
+    while(ids.has(x.id))x.id++;
+    ids.add(x.id);seen.add(key(x));now.push(x);added++;
+  }
+  const next=now.sort(byNew).slice(0,MAX);
+  if(!store('localStorage',BOX,next))return say2('이 브라우저에서는 저장할 수 없습니다.',true);
+  box=next;boxInfo();openBox();
+  say2(`${added}건을 불러왔습니다.${dup?` 중복 ${dup}건은 건너뛰었습니다.`:''}${bad?` 형식이 맞지 않는 ${bad}건은 뺐습니다.`:''}${limitNote(now.length)}`);
+}
+function say2(text,bad){$('boxSay').textContent=text;$('boxSay').className=bad?'bad':''}
 function saveBox(){
   const v=vals[cur],e=edits[ekey()],d=v.date||v.due||v.res;
   const detail=[d&&parseISO(d)&&full(d),v.event||v.what||v.dept||(v.who&&names().length>1?`${names()[0]} 외 ${names().length-1}명`:v.who)].filter(Boolean).join(', ');
   const item={id:Date.now(),k:cur,at:iso(new Date()),detail,v:{...v},e:e&&e.base===sig()?{...e,i:idx,n:names()[idx]}:null};
-  const prev=readBox();box=[item,...prev].slice(0,100);
+  const prev=readBox();box=[item,...prev].slice(0,MAX);
   if(!store('localStorage',BOX,box)){box=prev;return toast('이 브라우저에서는 저장할 수 없습니다.')}
-  boxInfo();toast('보관함에 넣었습니다.','보기',openBox);
+  boxInfo();toast('보관함에 넣었습니다.'+limitNote(prev.length+1)+piiNote(),'보기',openBox);
 }
 function boxInfo(){$('boxInfo').textContent=box.length?`${box.length}건`:'비어 있음'}
 function openBox(){
   box=readBox();
-  $('boxNote').textContent=box.length?'누르면 그때 입력한 내용을 다시 불러옵니다. 이 브라우저에만 저장됩니다.':'아직 보관한 문안이 없습니다. 문안 아래의 보관 버튼을 누르면 여기에 쌓여 다음 회차에 다시 쓸 수 있습니다.';
-  $('boxList').hidden=!box.length;
-  $('boxList').replaceChildren(...box.filter(x=>T[x.k]).map(x=>make('li',{},
+  $('boxNote').textContent=box.length?'누르면 그때 입력한 내용을 다시 불러옵니다. 이 브라우저에만 저장됩니다.'+(box.length>=90?limitNote(box.length):''):'아직 보관한 문안이 없습니다. 문안 아래의 보관 버튼을 누르면 여기에 쌓여 다음 회차에 다시 쓸 수 있습니다.';
+  const q=$('boxQ').value.trim().toLowerCase(),shown=box.filter(x=>T[x.k]&&(!q||itemText(x).includes(q)));
+  $('boxQ').hidden=$('boxWipe').hidden=!box.length;
+  $('boxList').hidden=!shown.length;
+  if(box.length&&!shown.length)$('boxNote').textContent='찾는 항목이 없습니다.';
+  $('boxList').replaceChildren(...shown.map(x=>make('li',{},
     make('button',{type:'button',className:'open',onclick:()=>{
       const old={cur,v:vals[x.k],edits};
       vals[x.k]={...x.v};edits=Object.fromEntries(Object.entries(edits).filter(([k])=>!k.startsWith(x.k+'|')));
       idx=0;if(x.e){const {i,n,...e}=x.e,list=namesOf(x.v.who),name=n??list[i]??'';idx=Math.max(0,list.indexOf(name));edits[x.k+'|'+name]=e}
       $('boxDlg').close();show(x.k,true);
       toast('보관한 내용을 불러왔습니다.','취소',()=>{vals[x.k]=old.v||{};edits=old.edits;show(old.cur)})}},
-      make('b',{textContent:T[x.k].name}),make('small',{textContent:[x.detail,`${x.at} 보관`].filter(Boolean).join(' · ')})),
+      make('b',{textContent:x.label||T[x.k].name}),make('small',{textContent:[x.label&&T[x.k].name,x.detail,`${x.at} 보관`].filter(Boolean).join(' · ')})),
+    make('button',{type:'button',className:'quiet',textContent:'이름',onclick:e=>rename(x,e.target.closest('li'))}),
     make('button',{type:'button',className:'quiet',textContent:'삭제',onclick:()=>{box=readBox().filter(y=>y.id!==x.id);
       if(store('localStorage',BOX,box))removed.push(x);boxInfo();openBox();
       $('boxDlg').querySelector('.open,[data-close]').focus()}}))));
-  if(!$('boxDlg').open){removed=[];$('boxDlg').showModal()}
+  if(!$('boxDlg').open){removed=[];say2('');$('boxQ').value='';$('boxDlg').showModal();if(q)openBox()}
 }
 let removed=[]; // 창을 열어 둔 동안 지운 항목
 $('boxDlg').addEventListener('close',()=>{if(!removed.length)return;const gone=removed;removed=[];
   toast(`보관한 문안 ${gone.length}건을 삭제했습니다.`,'되돌리기',()=>{const now=readBox();
-    box=[...now,...gone.filter(g=>!now.some(y=>y.id===g.id))].sort((a,b)=>b.id-a.id).slice(0,100);
-    store('localStorage',BOX,box);boxInfo()})});
+    const all=[...now,...gone.filter(g=>!now.some(y=>y.id===g.id))].sort(byNew);box=all.slice(0,MAX);
+    store('localStorage',BOX,box);boxInfo();if(all.length>MAX)toast(limitNote(all.length).trim())})});
+$('boxQ').addEventListener('input',openBox);
+$('boxWipe').onclick=()=>{$('askText').textContent=`보관한 문안 ${readBox().length}건을 모두 삭제할까요?`;$('askDlg').showModal()};
+$('askYes').onclick=()=>{const all=readBox();if(store('localStorage',BOX,[])){removed.push(...all);box=[]}$('askDlg').close();boxInfo();openBox()};
+$('boxOut').onclick=backup;$('boxIn').onclick=()=>$('boxFile').click();
+$('boxFile').onchange=()=>{const f=$('boxFile').files[0];$('boxFile').value='';if(f)restore(f)};
 addEventListener('storage',e=>{if(e.key!==BOX&&e.key!==null)return;box=readBox();boxInfo();if($('boxDlg').open)openBox()});
 
 /* ───────── 내 정보 ───────── */
 function openMe(){$('meDlg').showModal();([...$('meDlg').querySelectorAll('input')].find(x=>!x.value)||$('co')).focus()}
+function holHint(){const {bad}=companyDays(),h=$('holH');h.textContent=bad.length?`읽지 못한 줄: ${bad.join(', ')}`:HOL_HINT;h.className=bad.length?'bad':''}
 function meInfo(){$('meInfo').textContent=[me('team'),me('name'),me('rank')].filter(Boolean).join(' ')||'입력해 주세요'}
 
 /* ───────── 연결 ───────── */
@@ -739,7 +871,7 @@ for(const [k,t] of Object.entries(T)){
   const b=make('button',{type:'button',textContent:t.name,onclick:()=>show(k)});b.dataset.k=k;
   $(t.mail?'tabsMail':'tabsSms').append(b);
 }
-ME.forEach(k=>$(k).addEventListener('input',()=>{store('localStorage',KEY,Object.fromEntries(ME.map(i=>[i,$(i).value])));meInfo();render()}));
+ME.forEach(k=>$(k).addEventListener('input',()=>{store('localStorage',KEY,Object.fromEntries(ME.map(i=>[i,$(i).value])));meInfo();holHint();render()}));
 for(const id of ['subj','body'])$(id).addEventListener('input',()=>{
   const s=$('subj').value,b=$('body').value;
   if(s===gen.s&&b===gen.b)delete edits[ekey()];else edits[ekey()]={base:sig(),s,b};
@@ -750,7 +882,7 @@ $('send').onclick=openApp;$('viaWeb').onclick=viaWeb;$('viaApp').onclick=viaApp;
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const ok=await copyField(b.dataset.copy);say(ok?'':'복사하지 못했습니다. 선택해 두었으니 Ctrl+C를 눌러 주세요.',!ok)});
 for(const id of ['mTo','mCc'])$(id).addEventListener('input',()=>{addr[cur]={to:$('mTo').value,cc:$('mCc').value};document.querySelector(`[data-copy=${id}]`).textContent='복사';say('');saveDraft()});
 $('reload').onclick=()=>{saveDraft();try{sessionStorage.setItem('noticeMakerReload','1')}catch(e){}location.reload()};
-$('ics').onclick=downloadIcs;$('save').onclick=saveBox;
+$('ics').onclick=openIcs;$('icsGo').onclick=downloadIcs;$('save').onclick=saveBox;
 $('openBox').onclick=openBox;$('openMe').onclick=()=>openMe();
 $('clear').onclick=()=>{const k=cur,old=vals[k],oe=edits,od=[...done].filter(([x])=>x.startsWith(k+'|'));od.forEach(([x])=>done.delete(x));delete vals[k];edits=Object.fromEntries(Object.entries(edits).filter(([x])=>!x.startsWith(k+'|')));show(k);
   toast('입력을 비웠습니다.','되돌리기',()=>{vals[k]=old;edits=oe;od.forEach(([x,y])=>done.set(x,y));show(k)})};
@@ -760,7 +892,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'){e.preventDefault();copyBody()}
   else if(e.key.toLowerCase()==='s'){e.preventDefault();saveBox()}
 });
-boxInfo();meInfo();show(cur);
+boxInfo();meInfo();holHint();show(cur);
 try{if(sessionStorage.getItem('noticeMakerReload')){sessionStorage.removeItem('noticeMakerReload');toast('새로고침했습니다. 입력한 내용은 그대로입니다.')}}catch(e){}
 </script>
 </body>
