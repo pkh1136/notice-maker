@@ -300,6 +300,7 @@ function parseTime(s){ // 오전·오후가 분명하지 않으면 추측하지 
 /* ───────── 확인할 점 ───────── */
 let warns=[];
 const warn=(text,bad=true,fix)=>{if(!warns.some(w=>w.text===text))warns.push({text,bad,fix})};
+const checkTime=(s,label)=>{if((s||'').trim()&&!parseTime(s))warn(`${label}: 시간을 읽지 못했습니다. '오후 2시'나 '14:00'처럼 적어 주세요.`)};
 // field를 주면 '가까운 영업일로 바꾸기' 버튼이 붙습니다. step: 1 다음 영업일, -1 직전 영업일
 function check(d,label,field,step=1){
   if(!d)return;
@@ -319,7 +320,9 @@ const intro=()=>`안녕하십니까. ${me('co')||'○○○○'} ${me('team')||'
 const teamHi=()=>`안녕하십니까, ${me('co')||'○○○○'} ${me('team')||'○○팀'}입니다.`;
 const sign=()=>`감사합니다.\n\n${me('name')||'○○○'} 드림\n${[me('team'),me('rank')].filter(Boolean).join(' ')}${me('co')?' | '+me('co'):''}${me('mail')?'\n'+me('mail'):''}`;
 const boardSign=()=>[[me('team'),me('name')||'○○○',me('rank')].filter(Boolean).join(' '),me('dir')&&'Dir  '+me('dir'),me('fax')&&'Fax '+me('fax'),me('cp')&&'CP  '+me('cp')].filter(Boolean).join('\n');
-const who=v=>{const t=(v.title||'').trim()||'이사님';return !v.who?t:/님$/.test(v.who)?v.who:`${v.who} ${t}`};
+// 띄어 쓴 직함으로 끝나면 "님"만 붙입니다(이름 끝 글자를 직함으로 오해하지 않도록)
+const RANKED=/\s(이사|사외이사|독립이사|상무이사|전무이사|대표이사|대표|감사|감사위원|위원|위원장|의장|회장|부회장|사장|부사장|전무|상무|본부장|실장|팀장)$/;
+const who=v=>{const t=(v.title||'').trim()||'이사님';return !v.who?t:/님$/.test(v.who)?v.who:RANKED.test(v.who)?v.who+'님':`${v.who} ${t}`};
 const greet=()=>{const m=new Date().getMonth();return m===11?'한 해 마무리를 잘 하시길 기원합니다.':m===0?'새해에도 건강과 평안을 기원합니다.':'늘 건강하시길 기원합니다.'};
 const co=()=>me('co')?`[${me('co')}] `:'';
 
@@ -331,39 +334,57 @@ function parseAgenda(text){
     if(l[0]==='#'){sec={name:l.slice(1).trim(),groups:[]};secs.push(sec);grp=item=null}
     else if(!sec){warn('안건은 "# 이사회"처럼 회의체 줄부터 시작해 주세요.');sec={name:'이사회',groups:[]};secs.push(sec);
       const g=/^\[\s*(결의|보고|교육)(?:사항)?\s*\]$/.exec(l);
-      grp={type:g?g[1]:'보고',items:[]};sec.groups.push(grp);if(!g)grp.items.push(item={t:l.replace(/^\d+[.)]\s*/,''),sub:[]})}
+      grp={type:g?g[1]:'보고',items:[]};sec.groups.push(grp);if(!g)grp.items.push(item={t:l.replace(/^\d{1,2}[.)](?!\d)\s*/,''),sub:[]})}
     else if(m=/^\[\s*(결의|보고|교육)(?:사항)?\s*\]$/.exec(l)){grp={type:m[1],items:[]};sec.groups.push(grp);item=null}
     else{
       if(!grp){grp={type:'보고',items:[]};sec.groups.push(grp)}
       if(/^[-·]/.test(l)&&item)item.sub.push(l.replace(/^[-·]\s*/,''));
-      else grp.items.push(item={t:l.replace(/^\d+[.)]\s*/,''),sub:[]});
+      else grp.items.push(item={t:l.replace(/^\d{1,2}[.)](?!\d)\s*/,''),sub:[]});
     }
   }
+  for(const x of secs)x.groups=x.groups.filter(g=>g.items.length||(warn(`[${g.type}] 아래에 안건이 없습니다.`),false));
   return secs;
 }
 const groupName=t=>t==='교육'?'교육':t+'사항';
 function sectionText(sec){
   const count=sec.name.startsWith('부문별')?'':sec.groups.filter(g=>g.type!=='교육'&&g.items.length).map(g=>`${groupName(g.type)} ${g.items.length}건`).join(', ');
-  return `■ ${sec.name}${count?` [${count}]`:''}\n`+sec.groups.map(g=>`   ◇ ${groupName(g.type)}\n`+g.items.map((it,i)=>`        ${i+1}. ${it.t}`+it.sub.map(x=>`\n            - ${x}`).join('')).join(g.items.some(x=>x.sub.length)?'\n\n':'\n')).join('\n\n');
+  return `■ ${sec.name}${count?` [${count}]`:''}`+(sec.groups.length?'\n':'')+sec.groups.map(g=>`   ◇ ${groupName(g.type)}\n`+g.items.map((it,i)=>`        ${i+1}. ${it.t}`+it.sub.map(x=>`\n            - ${x}`).join('')).join(g.items.some(x=>x.sub.length)?'\n\n':'\n')).join('\n\n');
 }
 function agendaInfo(text){
-  const secs=parseAgenda(text),names=secs.map(x=>x.name),label=names.some(n=>n!=='이사회')?'이사회 및 위원회':'이사회';
+  const secs=parseAgenda(text),names=secs.map(x=>x.name);
+  const com=names.filter(n=>n.endsWith('위원회')),board=names.some(n=>n.endsWith('이사회'));
+  const label=!com.length?'이사회':board?'이사회 및 위원회':com.length===1?com[0]:'위원회';
   return {secs,label,
     order:names.length>1?`\n\n금번 ${label}에서는 ${names.join(', ')} 순으로 진행됩니다.`:'',
     text:secs.length?'\n\n'+secs.map(sectionText).join('\n\n'):''};
 }
 
 /* ───────── 연간 일정 ───────── */
+// 두 자리는 2000년대로 봅니다. 읽을 수 없으면 null
+function yearOf(s){const t=(s||'').trim().replace(/\s*년$/,'');return /^\d\d$/.test(t)?2000+ +t:/^20\d\d$/.test(t)?+t:null}
+const dateOf=(y,m,d)=>{const x=new Date(y,m-1,d);return x.getMonth()===m-1&&x.getDate()===+d?x:null};
+// "12/3", "12/3-4", "12/3~4", "12/30~1/2". 붙임표(-)는 빈칸 없이 쓴 경우만 기간으로 봅니다
+const YEAR_LINE=/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})일?\s*(?:\(([일월화수목금토])\))?(?:(?:\s*[~∼～]\s*|[-–])(?:(\d{1,2})\s*[\/.월]\s*)?(\d{1,2})일?(?:\(([일월화수목금토])\))?(?=\s|:|$))?(.*)$/;
 function parseYear(v){
-  const y=+v.year;
+  const y=yearOf(v.year);
   return lines(v.list).map(l=>{
-    const m=/^(\d{1,2})\s*[\/.월]\s*(\d{1,2})일?\s*(?:\(([일월화수목금토])\))?\s*[:\-]?\s*(.*)$/.exec(l);
+    const m=YEAR_LINE.exec(l);
     if(!m||!y)return {l,err:`"${l}" 줄은 날짜를 읽지 못해 그대로 넣었습니다.`};
-    const d=new Date(y,m[1]-1,+m[2]);
-    if(d.getMonth()!==m[1]-1)return {l,err:`"${l}"은 없는 날짜입니다.`};
-    return {l,d,text:m[4],day:m[3]};
+    const [,mo,da,day,mo2,da2,day2,rest]=m,d=dateOf(y,+mo,+da);
+    if(!d)return {l,err:`"${l}"은 없는 날짜입니다.`};
+    const badRange={l,err:`"${l}" 줄은 기간을 읽지 못해 그대로 넣었습니다. "12/3~4"나 "12/30~1/2"처럼 적어 주세요.`};
+    if(/^\s*([~∼～,·\/]|부터|까지)|^[-–]\d/.test(rest))return badRange;
+    let end;
+    if(da2){
+      const em=+(mo2||mo);
+      end=dateOf(em<+mo?y+1:y,em,+da2);
+      if(!end||end<=d)return badRange;
+    }
+    return {l,d,end,day,day2,text:rest.replace(/^\s*[:\-]?\s*/,'')};
   });
 }
+// 같은 달이면 "12월 3일(금)~4일(토)"
+const span=(d,end)=>!end?md(d):md(d)+'~'+(d.getMonth()===end.getMonth()&&d.getFullYear()===end.getFullYear()?`${end.getDate()}일(${DAYS[end.getDay()]})`:md(end));
 
 /* ───────── 문안 종류 ─────────
    f: 입력 항목  [id, 이름, {type, def, half, req, ph, hint}]
@@ -378,38 +399,40 @@ const nextMonth=()=>`${(new Date().getMonth()+1)%12+1}월 초`;
 const T={
 board:{name:'이사회 자료 송부',mail:true,desc:'회의 안건을 정리해 자료와 함께 보냅니다.',
  f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],AGENDA,['zoom','Zoom 주소',{hint:'비우면 넣지 않습니다.'}]],
- make(v){const d=parseISO(v.date);check(d,'개최일','date');const a=agendaInfo(v.agenda);
+ make(v){const d=parseISO(v.date);check(d,'개최일','date');checkTime(v.time,'시작 시간');const a=agendaInfo(v.agenda);
   return [`${co()}${slash(d)} ${a.label} 자료 송부`,
 `${teamHi()}\n${slash(d)} ${v.time||'○○시'}에 진행되는 ${a.label} 자료를 송부드립니다.${a.order}${a.text}${v.zoom?'\n\n■ Zoom: '+v.zoom:''}\n\n이상입니다.\n감사합니다.\n\n${boardSign()}`]},
  ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,url:v.zoom}]},
 
 notice:{name:'이사회 소집 통지',mail:true,desc:'일시와 장소, 안건을 알리고 참석 여부를 묻습니다.',
  f:[['date','개최일',{type:'date',half:1,req:1}],['time','시작 시간',{def:'오전 9시',half:1,req:1}],['place','장소',{req:1}],AGENDA,['due','참석 회신 기한',{type:'date',hint:'비우면 넣지 않습니다.'}]],
- make(v){const d=parseISO(v.date),due=parseISO(v.due);check(d,'개최일','date');check(due,'회신 기한','due',-1);
+ make(v){const d=parseISO(v.date),due=parseISO(v.due);check(d,'개최일','date');check(due,'회신 기한','due',-1);checkTime(v.time,'시작 시간');
   const g=d&&gap(today(),d);
   if(d&&g>=0&&g<8)warn(`오늘 통지하면 개최일까지 ${g}일입니다. 상법상 소집통지는 1주 전이 원칙이니 정관의 단축 규정을 확인해 주세요.`);
   if(d&&due&&due>=d)warn('회신 기한이 개최일과 같거나 늦습니다.');
   const a=agendaInfo(v.agenda);
   return [`${co()}${slash(d)} ${a.label} 소집 통지`,
 `${teamHi()}\n${a.label}를 아래와 같이 개최하고자 하오니 참석하여 주시기 바랍니다.\n\n- 일시: ${full(v.date)} ${v.time||'○○시'}\n- 장소: ${v.place||'○○'}${a.text}${due?`\n\n참석 여부는 ${md(due)}까지 회신 부탁드립니다.`:''}\n\n감사합니다.\n\n${boardSign()}`]},
- ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,loc:v.place},{t:'이사회 참석 회신 기한',d:parseISO(v.due)}]},
+ ev:v=>[{t:agendaInfo(v.agenda).label,d:parseISO(v.date),time:v.time,loc:v.place},{t:`${agendaInfo(v.agenda).label} 참석 회신 기한`,d:parseISO(v.due)}]},
 
 year:{name:'일정 확인 요청',mail:true,desc:'후보 일자를 보내고 참석이 어려운 날을 확인합니다.',
  f:[WHO,TITLE,['year','일정 연도',{def:nextYear,half:1,req:1}],['due','회신 기한',{type:'date',half:1,req:1}],
   ['list','후보 일정',{type:'area',rows:8,req:1,ph:'2/4 정기이사회\n3/12 이사회(주총 2주 전)',hint:'한 줄에 "2/4 내용"처럼 적으면 요일이 붙습니다.'}],
   ['agm','정기주총일',{type:'date',hint:'넣으면 "2주 전", "6주 전"이라고 적은 일정이 기준에 맞는지 계산합니다.'}]],
- make(v){const y=+v.year,agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한','due',-1);
-  const out=parseYear(v).map(({l,d,text,day,err})=>{
+ make(v){const y=yearOf(v.year),agm=parseISO(v.agm),due=parseISO(v.due);check(due,'회신 기한','due',-1);
+  if((v.year||'').trim()&&!y)warn('연도를 네 자리로 적어 주세요.');
+  const out=parseYear(v).map(({l,d,end,text,day,day2,err})=>{
    if(err){warn(err);return '- '+l}
    if(day&&day!==DAYS[d.getDay()])warn(`${d.getMonth()+1}/${d.getDate()}은 ${day}요일이 아니라 ${DAYS[d.getDay()]}요일입니다.`);
-   check(d,'일정');
+   if(day2&&day2!==DAYS[end.getDay()])warn(`${end.getMonth()+1}/${end.getDate()}은 ${day2}요일이 아니라 ${DAYS[end.getDay()]}요일입니다.`);
+   check(d,'일정');check(end,'일정');
    const w=/([26])주\s*전/.exec(text);
    if(w&&agm){const g=gap(d,agm),need=w[1]*7+1;if(g<need)warn(`${md(d)}은 주총 ${g}일 전입니다. ${w[1]}주 전 기준(${need}일 이상)에 못 미칩니다.`)}
    if(due&&d<=due)warn(`${md(d)} 일정이 회신 기한보다 늦지 않습니다.`);
-   return `- ${md(d)}${text?': '+text:''}`});
+   return `- ${span(d,end)}${text?': '+text:''}`});
   return [`${co()}${y||''}년 일정 확인 요청`,
 `${who(v)}께,\n\n${intro()}\n\n${y||'○○○○'}년 일정을 조율하고자 아래와 같이 후보 일자를 안내드립니다. 참석이 어려우신 날짜가 있으시면 회신 주시면 감사하겠습니다. 회신 주신 의견을 반영하여 확정 일정을 다시 안내드리겠습니다.\n\n${out.join('\n')}\n\n회신은 가능하시다면 ${full(v.due)}까지 부탁드립니다.\n${greet()}\n\n${sign()}`]},
- ev:v=>[...parseYear(v).filter(x=>x.d).map(x=>({t:`(후보) ${x.text||'일정'}`,d:x.d})),{t:'일정 확인 회신 기한',d:parseISO(v.due)}]},
+ ev:v=>[...parseYear(v).filter(x=>x.d).map(x=>({t:`(후보) ${x.text||'일정'}`,d:x.d,end:x.end})),{t:'일정 확인 회신 기한',d:parseISO(v.due)}]},
 
 request:{name:'안건 자료 요청',mail:true,desc:'유관 부서에 이사회 안건 자료를 요청합니다.',
  f:[['dept','받는 부서',{ph:'○○팀',req:1}],['date','이사회 개최일',{type:'date',half:1,req:1}],['due','제출 기한',{type:'date',half:1,req:1}],
@@ -422,7 +445,7 @@ request:{name:'안건 자료 요청',mail:true,desc:'유관 부서에 이사회 
 
 time:{name:'발표 시간 변경',mail:true,desc:'행사 발표 시간이 바뀌었음을 알립니다.',
  f:[['event','행사명',{req:1}],['date','행사일',{type:'date',req:1}],['old','기존 시간',{half:1,req:1,ph:'14:00'}],['neu','변경 시간',{half:1,req:1,ph:'15:30'}]],
- make(v){check(parseISO(v.date),'행사일','date');
+ make(v){check(parseISO(v.date),'행사일','date');checkTime(v.old,'기존 시간');checkTime(v.neu,'변경 시간');
   if(v.old&&v.old.trim()===(v.neu||'').trim())warn('기존 시간과 변경 시간이 같습니다.');
   return [`${co()}${v.event||'○○'} 발표 시간 변경 안내`,
 `안녕하십니까.\n${intro().replace('안녕하십니까. ','')}\n\n${v.event||'○○'} 발표 시간이 아래와 같이 변경되어 안내드립니다.\n\n- 일자: ${full(v.date)}\n- 기존: ${v.old||'○○:○○'}\n- 변경: ${v.neu||'○○:○○'}\n\n원활한 진행을 위해 변경된 일정을 다시 한번 확인해 주시면 감사하겠습니다.\n\n${sign()}`]},
@@ -459,16 +482,34 @@ const KEY='noticeMakerMe',BOX='noticeMakerBox',DRAFT='noticeMakerDraft',ME=['co'
 const saveDraft=()=>store('sessionStorage',DRAFT,{cur,vals,edits,addr});
 const load=(st,k,def)=>{try{return JSON.parse(window[st].getItem(k))||def}catch(e){return def}};
 const store=(st,k,v)=>{try{window[st].setItem(k,JSON.stringify(v));return true}catch(e){return false}};
-let cur='board',vals={},edits={},addr={},idx=0,gen={s:'',b:''},box=load('localStorage',BOX,[]);
-if(!Array.isArray(box))box=[];
-const done=new Set();
+let cur='board',vals={},edits={},addr={},idx=0,gen={s:'',b:''};
+// 다른 탭에서 바꾼 내용을 덮어쓰지 않도록 쓰기 직전마다 다시 읽습니다
+const readBox=()=>{const a=load('localStorage',BOX,[]);return Array.isArray(a)?a:[]};
+let box=readBox();
+const done=new Map(); // 받는 분별로 복사한 시점의 제목·본문
 {const s=load('localStorage',KEY,{});ME.forEach(k=>$(k).value=s[k]||'');
- const d=load('sessionStorage',DRAFT,{});if(T[d.cur])cur=d.cur;vals=d.vals||{};edits=d.edits||{};addr=d.addr||{}}
+ const d=load('sessionStorage',DRAFT,{});if(T[d.cur])cur=d.cur;vals=d.vals||{};edits=d.edits||{};addr=d.addr||{};
+ // 예전에 순번으로 저장한 수정본을 이름 기준으로 옮깁니다
+ edits=Object.fromEntries(Object.entries(edits).map(([k,e])=>{const m=/^(\w+)\|(\d+)$/.exec(k);if(!m)return [k,e];
+   const n=(String(vals[m[1]]?.who||'').split(/[,\n，、]/).map(x=>x.trim()).filter(Boolean));
+   return [m[1]+'|'+([...new Set(n)][+m[2]]||''),e]}))}
 
 /* ───────── 화면 ───────── */
-const names=()=>{const n=(vals[cur].who||'').split(/[,\n，、]/).map(x=>x.trim()).filter(Boolean);return n.length?[...new Set(n)]:['']};
-const ekey=()=>cur+'|'+idx;
+const namesOf=who=>{const n=(who||'').split(/[,\n，、]/).map(x=>x.trim()).filter(Boolean);return n.length?[...new Set(n)]:['']};
+const names=()=>namesOf(vals[cur].who);
+// 직접 고친 문안은 순번이 아니라 받는 분 이름으로 저장합니다
+const ekey=()=>cur+'|'+names()[idx];
 const sig=()=>gen.s+'\u0000'+gen.b;
+// 그 분에게 지금 보일 제목·본문 (확인할 점 목록은 건드리지 않음)
+function textFor(n){
+  const keep=warns;warns=[];
+  const [s,b]=T[cur].make({...vals[cur],who:n});warns=keep;
+  const e=edits[cur+'|'+n];
+  return e&&e.base===s+'\u0000'+b?e.s+'\u0000'+e.b:s+'\u0000'+b;
+}
+const isDone=n=>done.has(cur+'|'+n)&&done.get(cur+'|'+n)===textFor(n);
+const markDone=n=>done.set(cur+'|'+n,$('subj').value+'\u0000'+$('body').value);
+function marks(){const list=names();[...$('people').children].forEach((x,i)=>x.classList.toggle('done',isDone(list[i])))}
 
 function render(){
   warns=[];
@@ -481,7 +522,8 @@ function render(){
   $('people').hidden=list.length<2;
   $('people').replaceChildren(...list.map((n,i)=>{
     const x=make('button',{type:'button',textContent:n,onclick:()=>{idx=i;render()}});
-    x.setAttribute('aria-pressed',i===idx);if(done.has(cur+'|'+n))x.className='done';return x}));
+    x.setAttribute('aria-pressed',i===idx);return x}));
+  marks();
   hints();
   derived();
   saveDraft();
@@ -574,10 +616,10 @@ async function put(id){
 async function copyBody(){
   const list=names(),n=list[idx],blank=$('body').value.includes('○');
   if(!await put('body'))return toast('복사하지 못했습니다. 본문을 선택해 두었으니 Ctrl+C를 눌러 주세요.');
-  if(n)done.add(cur+'|'+n);
+  if(n)markDone(n);
   render();
   const msg=(list.length>1?`${n} 문안을 복사했습니다.`:'본문을 복사했습니다.')+(blank?' 채우지 않은 ○ 표시가 남아 있습니다.':'');
-  const next=list.findIndex(x=>!done.has(cur+'|'+x));
+  const next=list.findIndex(x=>!isDone(x));
   if(list.length>1&&next>=0)toast(msg,`다음: ${list[next]}`,()=>{idx=next;render()});
   else toast(msg);
 }
@@ -604,7 +646,7 @@ async function copyField(id){
   const el=$(id);let ok=true;
   try{await navigator.clipboard.writeText(el.value)}catch(e){el.focus();el.select();ok=document.execCommand('copy')}
   if(ok){document.querySelector(`[data-copy=${id}]`).textContent='복사함';
-    const n=names()[idx];if(id==='mBody'&&n){done.add(cur+'|'+n);render()}}
+    const n=names()[idx];if(id==='mBody'&&n){markDone(n);render()}}
   return ok;
 }
 async function viaWeb(){
@@ -637,7 +679,7 @@ function buildIcs(events){
     rows.push('BEGIN:VEVENT',`UID:${Date.now()}-${i}@notice-maker`,`DTSTAMP:${utc(new Date())}`);
     if(t){const st=Date.UTC(e.d.getFullYear(),e.d.getMonth(),e.d.getDate(),t[0]-9,t[1]); // 한국 시간 기준, 기본 1시간
       rows.push(`DTSTART:${utc(new Date(st))}`,`DTEND:${utc(new Date(st+36e5))}`)}
-    else{const n=new Date(e.d);n.setDate(n.getDate()+1);rows.push(`DTSTART;VALUE=DATE:${ymd(e.d)}`,`DTEND;VALUE=DATE:${ymd(n)}`)}
+    else{const n=new Date(e.end||e.d);n.setDate(n.getDate()+1);rows.push(`DTSTART;VALUE=DATE:${ymd(e.d)}`,`DTEND;VALUE=DATE:${ymd(n)}`)}
     rows.push(`SUMMARY:${esc(e.t+(e.time&&!t?` (${e.time})`:''))}`);
     if(e.loc)rows.push(`LOCATION:${esc(e.loc)}`);
     if(e.url)rows.push(`DESCRIPTION:${esc(e.url)}`);
@@ -658,30 +700,35 @@ function downloadIcs(){
 function saveBox(){
   const v=vals[cur],e=edits[ekey()],d=v.date||v.due||v.res;
   const detail=[d&&parseISO(d)&&full(d),v.event||v.what||v.dept||(v.who&&names().length>1?`${names()[0]} 외 ${names().length-1}명`:v.who)].filter(Boolean).join(', ');
-  const item={id:Date.now(),k:cur,at:iso(new Date()),detail,v:{...v},e:e&&e.base===sig()?{...e,i:idx}:null};
-  const prev=box;box=[item,...box].slice(0,100);
+  const item={id:Date.now(),k:cur,at:iso(new Date()),detail,v:{...v},e:e&&e.base===sig()?{...e,i:idx,n:names()[idx]}:null};
+  const prev=readBox();box=[item,...prev].slice(0,100);
   if(!store('localStorage',BOX,box)){box=prev;return toast('이 브라우저에서는 저장할 수 없습니다.')}
   boxInfo();toast('보관함에 넣었습니다.','보기',openBox);
 }
 function boxInfo(){$('boxInfo').textContent=box.length?`${box.length}건`:'비어 있음'}
 function openBox(){
+  box=readBox();
   $('boxNote').textContent=box.length?'누르면 그때 입력한 내용을 다시 불러옵니다. 이 브라우저에만 저장됩니다.':'아직 보관한 문안이 없습니다. 문안 아래의 보관 버튼을 누르면 여기에 쌓여 다음 회차에 다시 쓸 수 있습니다.';
   $('boxList').hidden=!box.length;
   $('boxList').replaceChildren(...box.filter(x=>T[x.k]).map(x=>make('li',{},
     make('button',{type:'button',className:'open',onclick:()=>{
       const old={cur,v:vals[x.k],edits};
       vals[x.k]={...x.v};edits=Object.fromEntries(Object.entries(edits).filter(([k])=>!k.startsWith(x.k+'|')));
-      idx=0;if(x.e){const {i,...e}=x.e;idx=i;edits[x.k+'|'+i]=e}
+      idx=0;if(x.e){const {i,n,...e}=x.e,list=namesOf(x.v.who),name=n??list[i]??'';idx=Math.max(0,list.indexOf(name));edits[x.k+'|'+name]=e}
       $('boxDlg').close();show(x.k,true);
       toast('보관한 내용을 불러왔습니다.','취소',()=>{vals[x.k]=old.v||{};edits=old.edits;show(old.cur)})}},
       make('b',{textContent:T[x.k].name}),make('small',{textContent:[x.detail,`${x.at} 보관`].filter(Boolean).join(' · ')})),
-    make('button',{type:'button',className:'quiet',textContent:'삭제',onclick:()=>{const prev=box;box=box.filter(y=>y.id!==x.id);store('localStorage',BOX,box);boxInfo();openBox();
-      $('boxDlg').querySelector('.open,[data-close]').focus();
-      undoBox=prev}}))));
-  if(!$('boxDlg').open){undoBox=null;$('boxDlg').showModal()}
+    make('button',{type:'button',className:'quiet',textContent:'삭제',onclick:()=>{box=readBox().filter(y=>y.id!==x.id);
+      if(store('localStorage',BOX,box))removed.push(x);boxInfo();openBox();
+      $('boxDlg').querySelector('.open,[data-close]').focus()}}))));
+  if(!$('boxDlg').open){removed=[];$('boxDlg').showModal()}
 }
-let undoBox=null;
-$('boxDlg').addEventListener('close',()=>{if(undoBox){const p=undoBox;undoBox=null;toast('보관한 문안을 삭제했습니다.','되돌리기',()=>{box=p;store('localStorage',BOX,box);boxInfo()})}});
+let removed=[]; // 창을 열어 둔 동안 지운 항목
+$('boxDlg').addEventListener('close',()=>{if(!removed.length)return;const gone=removed;removed=[];
+  toast(`보관한 문안 ${gone.length}건을 삭제했습니다.`,'되돌리기',()=>{const now=readBox();
+    box=[...now,...gone.filter(g=>!now.some(y=>y.id===g.id))].sort((a,b)=>b.id-a.id).slice(0,100);
+    store('localStorage',BOX,box);boxInfo()})});
+addEventListener('storage',e=>{if(e.key!==BOX&&e.key!==null)return;box=readBox();boxInfo();if($('boxDlg').open)openBox()});
 
 /* ───────── 내 정보 ───────── */
 function openMe(){$('meDlg').showModal();([...$('meDlg').querySelectorAll('input')].find(x=>!x.value)||$('co')).focus()}
@@ -696,7 +743,7 @@ ME.forEach(k=>$(k).addEventListener('input',()=>{store('localStorage',KEY,Object
 for(const id of ['subj','body'])$(id).addEventListener('input',()=>{
   const s=$('subj').value,b=$('body').value;
   if(s===gen.s&&b===gen.b)delete edits[ekey()];else edits[ekey()]={base:sig(),s,b};
-  derived();saveDraft()});
+  derived();marks();saveDraft()});
 $('copyBody').onclick=copyBody;
 $('copySubj').onclick=async()=>toast(await put('subj')?'제목을 복사했습니다.':'제목을 선택해 두었습니다. Ctrl+C를 눌러 주세요.');
 $('send').onclick=openApp;$('viaWeb').onclick=viaWeb;$('viaApp').onclick=viaApp;
@@ -705,8 +752,8 @@ for(const id of ['mTo','mCc'])$(id).addEventListener('input',()=>{addr[cur]={to:
 $('reload').onclick=()=>{saveDraft();try{sessionStorage.setItem('noticeMakerReload','1')}catch(e){}location.reload()};
 $('ics').onclick=downloadIcs;$('save').onclick=saveBox;
 $('openBox').onclick=openBox;$('openMe').onclick=()=>openMe();
-$('clear').onclick=()=>{const k=cur,old=vals[k],oe=edits;delete vals[k];edits=Object.fromEntries(Object.entries(edits).filter(([x])=>!x.startsWith(k+'|')));show(k);
-  toast('입력을 비웠습니다.','되돌리기',()=>{vals[k]=old;edits=oe;show(k)})};
+$('clear').onclick=()=>{const k=cur,old=vals[k],oe=edits,od=[...done].filter(([x])=>x.startsWith(k+'|'));od.forEach(([x])=>done.delete(x));delete vals[k];edits=Object.fromEntries(Object.entries(edits).filter(([x])=>!x.startsWith(k+'|')));show(k);
+  toast('입력을 비웠습니다.','되돌리기',()=>{vals[k]=old;edits=oe;od.forEach(([x,y])=>done.set(x,y));show(k)})};
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.matches('[data-close]'))d.close()}));
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||document.querySelector('dialog[open]'))return;
