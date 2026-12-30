@@ -15,7 +15,7 @@
   color-scheme:light;
   --side:#1b4254;--side-ink:#fff;--side-sub:#b4cbd6;--side-hover:#28566b;
   --panel:#fff;--desk:#e3ecf0;--sheet:#fff;--ink:#141a1d;--sub:#56646c;--line:#cfdae0;--field:#fff;
-  --act:#1b4254;--act-ink:#fff;--act-hover:#28566b;--soft:#e9f1f4;
+  --act:#1b4254;--act-ink:#fff;--act-hover:#28566b;--soft:#e9f1f4;--edge:#778991;
   --seal:#d0190f;--alert:#b3150c;--alert-bg:#fdeceb;--mark:#ffdf6b;
   --shadow:0 1px 2px rgba(20,45,58,.1),0 12px 28px -12px rgba(20,45,58,.28);
 }
@@ -23,7 +23,7 @@
   color-scheme:dark;
   --side:#0b1419;--side-ink:#eef4f7;--side-sub:#93a9b4;--side-hover:#121f26;
   --panel:#1a2a33;--desk:#0f171c;--sheet:#1b2930;--ink:#e9f0f3;--sub:#9fb1ba;--line:#2f424c;--field:#101a1f;
-  --act:#a9d3e6;--act-ink:#0d1d25;--act-hover:#c4e2ef;--soft:#263943;
+  --act:#a9d3e6;--act-ink:#0d1d25;--act-hover:#c4e2ef;--soft:#263943;--edge:#6d8591;
   --seal:#e2362b;--alert:#ff9a90;--alert-bg:#3b1d1b;--mark:#7a5f00;
   --shadow:0 12px 28px -12px rgba(0,0,0,.6);
 }}
@@ -74,7 +74,7 @@ button.seal{border:0;padding:0;position:relative}
 .f small{display:block;font-size:13px;color:var(--sub);margin-top:5px;line-height:1.45}
 .me small{display:block;font-size:13px;color:var(--sub);margin-top:5px;line-height:1.45}
 .f small.bad{color:var(--alert);font-weight:600}
-.f input,.f textarea,.me input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+.f input,.f textarea,.me input{width:100%;background:var(--field);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;min-height:44px}
 .f input{height:48px}
 .f textarea{display:block;resize:vertical;line-height:1.65}
 .f input:hover,.f textarea:hover,.me input:hover{border-color:var(--sub)}
@@ -129,7 +129,7 @@ button.seal{border:0;padding:0;position:relative}
 
 /* 창·알림 */
 .me .wide{grid-column:1/-1}
-.me textarea,.me select,#boxQ,#boxList input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+.me textarea,.me select,#boxQ,#boxList input{width:100%;background:var(--field);border:1px solid var(--edge);border-radius:8px;padding:9px 12px;min-height:44px}
 .me textarea{display:block;resize:vertical}
 #boxQ{margin-bottom:10px}#boxList input{flex:1}
 #holH.bad,#boxSay.bad{color:var(--alert)}
@@ -143,7 +143,7 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
 .mail{display:grid;gap:12px}
 .mail label{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
 .mail .r{display:flex;gap:8px;align-items:flex-start}
-.mail input,.mail textarea{flex:1;width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px}
+.mail input,.mail textarea{flex:1;width:100%;background:var(--field);border:1px solid var(--edge);border-radius:8px;padding:9px 12px;min-height:44px}
 .mail textarea{display:block;resize:vertical;font-size:14px}
 .mail [readonly]{background:var(--soft);border-color:transparent}
 .mail .btn{flex:none;min-width:84px}
@@ -162,6 +162,20 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
 #toast button{flex:none}
 #toast :focus-visible{outline-color:currentColor}
 
+/* 좁은 화면용 요소 */
+.view,.count2,#webEdit{display:none}
+.req{font-size:11px;font-weight:600;color:var(--alert);margin-left:6px;vertical-align:1px}
+.checks li.names{justify-content:flex-start}
+.checks li.names span{flex:none}
+#webEdit:not([hidden]){display:inline-block}
+#mailDlg .end{position:sticky;bottom:-28px;margin:12px -28px -28px;padding:12px 28px 28px;background:var(--panel);border-top:1px solid var(--line)}
+#mSay{scroll-margin-bottom:200px}
+@media (pointer:coarse){
+  .quiet,.ins button,.link,.people button,.btn,.tabs button,.foot button,#toast button,.view button{min-height:44px;min-width:44px}
+  .link{display:inline-flex;align-items:center}
+  button.seal::after{content:"";position:absolute;inset:-4px}
+}
+
 @media (max-width:1099px){
   html,body{height:auto}
   .app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);height:auto;min-height:100vh;align-items:start}
@@ -169,7 +183,11 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
   .brand{padding:0 20px 10px}.brand br{display:none}.seal{width:36px;height:36px;font-size:13px}.seal svg{width:18px;height:18px;padding:3px;right:-7px;bottom:-7px}
   .foot{grid-area:1/2;display:flex;padding:0 12px 10px;margin:0}.foot small{display:none}
   nav{grid-column:1/-1;display:flex;overflow-x:auto;padding:0 12px;scrollbar-width:none}
-  nav h2{display:none}
+  nav h2{flex:none;align-self:center;padding:0 8px 0 4px;font-size:12px}
+  nav h2~h2{border-left:1px solid var(--side-sub);margin-left:8px;padding-left:12px}
+  nav.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+  nav.more-l{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+  nav.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
   .tabs{display:flex;flex:none;padding:0;margin:0}
   .tabs button{white-space:nowrap;border-radius:8px 8px 0 0;width:auto;padding:9px 14px}
   .form{min-height:100%;align-self:stretch;overflow:visible;padding:28px 24px 40px}
@@ -185,12 +203,20 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
   .bar{position:fixed;left:0;right:0;bottom:0;margin:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}
   .bar .btn{flex:none;font-size:15px;padding-inline:11px}.bar .btn.main{padding-inline:16px}
   .bar .count{display:none}
+  .view{display:flex;grid-column:1/-1;gap:4px;padding:6px 12px;background:var(--panel)}
+  .view button{flex:1;border:0;border-radius:8px;background:none;color:var(--sub);min-height:44px;font-weight:600}
+  .view button[aria-pressed=true]{background:var(--act);color:var(--act-ink)}
+  body[data-view=form] .out{padding:0}
+  body[data-view=form] .out>:not(.bar){display:none}
+  body[data-view=out] .form{display:none}
+  body[data-view=out] .out{min-height:60vh}
+  .count2:not([hidden]){display:block;font-size:13px;color:var(--sub);margin-bottom:8px}
 }
 @media (max-width:400px){.foot button{padding:6px;font-size:14px}}
 @media print{.side,.form,.bar,.checks,.ok,.people,#toast{display:none!important}.app,.out{display:block;height:auto;padding:0}.sheet{box-shadow:none}}
 </style>
 </head>
-<body>
+<body data-view="form">
 <div class="app">
 <header class="side">
   <div class="brand"><button type="button" class="seal" id="reload" aria-label="새로고침" title="새로고침 (입력한 내용은 유지됩니다)">문안<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3.5V8h-4.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1>안내 문안 <br>생성기</h1></div>
@@ -198,6 +224,10 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
     <h2>메일</h2><div class="tabs" id="tabsMail"></div>
     <h2>문자</h2><div class="tabs" id="tabsSms"></div>
   </nav>
+  <div class="view" role="group" aria-label="보기 전환">
+    <button type="button" data-v="form" aria-pressed="true">입력</button>
+    <button type="button" data-v="out" aria-pressed="false">문안<span id="vCount"></span></button>
+  </div>
   <div class="foot">
     <button type="button" id="openBox">보관함<small id="boxInfo"></small></button>
     <button type="button" id="openMe">내 정보<small id="meInfo"></small></button>
@@ -212,6 +242,7 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
 <section class="out" aria-label="완성된 문안">
   <div id="checks" aria-live="polite"></div>
   <div class="people" id="people" role="group" aria-label="받는 분"></div>
+  <p class="count2" id="count2"></p>
   <div class="sheet" id="sheet">
     <div class="subj" id="subjRow"><label for="subj">제목</label><input id="subj" autocomplete="off"><button type="button" class="quiet" id="copySubj">복사</button></div>
     <div class="paper"><pre id="shade" aria-hidden="true"></pre><textarea id="body" aria-label="본문. 직접 고칠 수 있습니다" spellcheck="false"></textarea></div>
@@ -252,7 +283,7 @@ dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}
     <div><label for="mCc">참조</label><div class="r"><input id="mCc" autocomplete="off" placeholder="비워도 됩니다"><button type="button" class="btn" data-copy="mCc">복사</button></div></div>
     <div><label for="mSubj">제목</label><div class="r"><input id="mSubj" readonly><button type="button" class="btn" data-copy="mSubj">복사</button></div></div>
     <div><label for="mBody">본문</label><div class="r"><textarea id="mBody" rows="4" readonly></textarea><button type="button" class="btn" data-copy="mBody">복사</button></div></div>
-    <div class="web"><label for="web">회사 웹메일 주소</label><input id="web" inputmode="url" autocomplete="off" placeholder="https://"><small>평소 메일을 쓰는 화면의 주소를 한 번만 넣어 두세요. 이 브라우저에만 저장됩니다.</small></div>
+    <div class="web"><button type="button" class="link" id="webEdit" hidden>주소 바꾸기</button><div id="webBox"><label for="web">회사 웹메일 주소</label><input id="web" inputmode="url" autocomplete="off" placeholder="https://"><small>평소 메일을 쓰는 화면의 주소를 한 번만 넣어 두세요. 이 브라우저에만 저장됩니다.</small></div></div>
   </div>
   <p id="mSay" role="status"></p>
   <div class="end">
@@ -606,13 +637,15 @@ function derived(){
   else if(e)items.push({text:'직접 고친 문안입니다.',fix:{label:'원래 문안으로',run:()=>{const k=ekey();delete edits[k];render();toast('원래 문안으로 되돌렸습니다.','취소',()=>{edits[k]=e;render()})}}});
   const noMe=[['co','회사명'],['team','팀'],['name','이름'],['rank','직급']].filter(x=>!me(x[0])).map(x=>x[1]);
   if(noMe.length)items.push({text:`내 정보에서 ${noMe.join(', ')}이 비어 있습니다.`.replace(/([가-힣])이 비어/,(m,c)=>c+((c.charCodeAt(0)-44032)%28?'이':'가')+' 비어'),fix:{label:'입력하기',run:()=>openMe()}});
-  const miss=t.f.filter(([id,,o])=>o.req&&!(v[id]||'').trim()).map(x=>x[1]);
-  if(miss.length)items.push({text:`아직 비어 있는 항목: ${miss.join(', ')}`});
+  const miss=t.f.filter(([id,,o])=>o.req&&!(v[id]||'').trim());
+  if(miss.length)items.push({text:'아직 비어 있는 항목:',names:miss});
   $('checks').replaceChildren(items.length
-    ?make('ul',{className:'checks'},...items.map(w=>make('li',{className:w.bad?'bad':''},make('span',{textContent:w.text}),...(w.fix?[make('button',{type:'button',className:'link',textContent:w.fix.label,onclick:w.fix.run})]:[]))))
+    ?make('ul',{className:'checks'},...items.map(w=>make('li',{className:(w.bad?'bad':'')+(w.names?' names':'')},make('span',{textContent:w.text}),...(w.names||[]).map(([id,label])=>make('button',{type:'button',className:'link',textContent:label,onclick:()=>goField(id)})),...(w.fix?[make('button',{type:'button',className:'link',textContent:w.fix.label,onclick:w.fix.run})]:[]))))
     :make('p',{className:'ok',textContent:'빈칸과 날짜에서 확인할 점이 없습니다.'}));
+  $('vCount').textContent=items.length?` ${items.length}건`:'';
   if(t.mail)$('count').textContent=`${[...b].length.toLocaleString()}자`;
   else{const n=[...b].reduce((a,c)=>a+(c.codePointAt(0)>127?2:1),0);$('count').textContent=`${n.toLocaleString()}바이트, ${n<=90?'단문(SMS)':n<=2000?'장문(LMS)':'장문 한도 2,000바이트 초과'}`}
+  $('count2').hidden=!!t.mail;$('count2').textContent=t.mail?'':$('count').textContent;
 }
 function hints(){
   for(const [id,,o] of T[cur].f){
@@ -624,6 +657,23 @@ function hints(){
     h.className=isOff(d)?'bad':'';
     if(o.note)h.append(make('br'),o.note(d));
   }
+}
+// 좁은 화면의 입력/문안 전환. 화면마다 스크롤 위치를 기억합니다
+let scrolls={};
+function setView(v){
+  const old=document.body.dataset.view;if(old===v)return;
+  scrolls[old]=scrollY;document.body.dataset.view=v;
+  document.querySelectorAll('.view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  scrollTo(0,scrolls[v]||0);
+}
+function goField(id){
+  setView('form');const el=$('f-'+id);
+  el.focus({preventScroll:true});el.scrollIntoView({block:'center'});
+}
+// 메뉴를 더 넘길 수 있는 쪽을 흐리게 표시합니다
+function navFade(){
+  const n=document.querySelector('nav'),rest=n.scrollWidth-n.clientWidth;
+  n.classList.toggle('more-l',rest>1&&n.scrollLeft>1);n.classList.toggle('more-r',rest>1&&n.scrollLeft<rest-1);
 }
 function setField(id,value){vals[cur][id]=value;$('f-'+id).value=value;render()}
 
@@ -639,6 +689,7 @@ function insertLine(el,text){
 }
 function show(k,keepIdx){
   cur=k;if(!keepIdx)idx=0;
+  setView('form');scrolls={};
   const t=T[k],v=vals[k]||(vals[k]={});
   document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.k===k;b.setAttribute('aria-current',on);
     const nav=b.closest('nav');if(on&&nav.scrollWidth>nav.clientWidth)nav.scrollLeft=b.offsetLeft-nav.offsetLeft-40});
@@ -651,7 +702,9 @@ function show(k,keepIdx){
     if(v[id]===undefined)v[id]=typeof o.def==='function'?o.def():o.def||'';
     el.value=v[id];
     el.addEventListener('input',()=>{v[id]=el.value;render()});
-    const wrap=make('div',{className:'f'+(o.half?' half':'')},make('label',{htmlFor:el.id,textContent:label}));
+    const lab=make('label',{htmlFor:el.id,textContent:label});
+    if(o.req){el.setAttribute('aria-required','true');const r=make('span',{className:'req',textContent:'필수'});r.setAttribute('aria-hidden','true');lab.append(r)}
+    const wrap=make('div',{className:'f'+(o.half?' half':'')},lab);
     if(o.agenda)wrap.append(make('div',{className:'ins'},...[['회의체','# '],['결의','[결의]\n'],['보고','[보고]\n'],['교육','[교육]\n'],['세부 내용','- ']]
       .map(([n,x])=>make('button',{type:'button',textContent:'+ '+n,onclick:()=>insertLine(el,x)}))));
     wrap.append(el);
@@ -663,7 +716,7 @@ function show(k,keepIdx){
   $('send').title=t.mail?'받는 사람을 정하고 웹메일이나 메일 앱으로 보냅니다':'';
   $('send').hidden=!t.mail&&!matchMedia('(pointer:coarse)').matches;
   $('ics').hidden=!t.ev;
-  render();
+  render();navFade();
 }
 
 /* ───────── 알림 ───────── */
@@ -700,9 +753,10 @@ function openApp(){
   const pii=piiNote().trim();$('mWarn').hidden=!bad&&!blank&&!pii;
   $('mWarn').textContent=[blank&&'채우지 않은 ○ 표시가 남아 있습니다.',bad&&`확인할 점이 ${bad}건 있습니다.`,pii].filter(Boolean).join(' ');
   document.querySelectorAll('[data-copy]').forEach(b=>b.textContent='복사');
-  say('');$('mailDlg').showModal();$('mTo').focus();
+  say('');webFold(!!webUrl());$('mailDlg').showModal();$('mTo').focus();
 }
-function say(text,bad){$('mSay').textContent=text;$('mSay').className=bad?'bad':''}
+function say(text,bad){$('mSay').textContent=text;$('mSay').className=bad?'bad':'';if(text)$('mSay').scrollIntoView({block:'nearest'})}
+function webFold(on){$('webBox').hidden=on;$('webEdit').hidden=!on}
 // 주소 목록을 나눠 형식을 확인합니다. 틀린 주소가 있으면 null
 function parseAddr(id){
   const list=$(id).value.split(/[,;\s]+/).filter(Boolean);
@@ -716,10 +770,13 @@ async function copyField(id){
     const n=names()[idx];if(id==='mBody'&&n){markDone(n);render()}}
   return ok;
 }
+function webUrl(){
+  try{const s=me('web');if(!s)return null;const u=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(s)?s:'https://'+s);return /^https?:$/.test(u.protocol)?u:null}catch(e){return null}
+}
 async function viaWeb(){
   if(!parseAddr('mTo')||!parseAddr('mCc'))return;
-  let url;try{const s=me('web');url=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(s)?s:'https://'+s)}catch(e){}
-  if(!url||!/^https?:$/.test(url.protocol)){say('회사 웹메일 주소를 입력해 주세요.',true);$('web').focus();return}
+  const url=webUrl();
+  if(!url){webFold(false);say('회사 웹메일 주소를 입력해 주세요.',true);$('web').focus();return}
   const ok=await copyField('mBody');
   window.open(url.href,'_blank','noopener');
   say(ok?'본문을 복사했습니다. 웹메일에 붙여 넣고, 받는 사람과 제목은 이 창에서 복사해 가세요.':'본문을 복사하지 못했습니다. 본문 옆 복사 버튼을 눌러 주세요.',!ok);
@@ -876,6 +933,12 @@ for(const id of ['subj','body'])$(id).addEventListener('input',()=>{
   const s=$('subj').value,b=$('body').value;
   if(s===gen.s&&b===gen.b)delete edits[ekey()];else edits[ekey()]={base:sig(),s,b};
   derived();marks();saveDraft()});
+document.querySelectorAll('.view button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+document.querySelector('nav').addEventListener('scroll',navFade,{passive:true});
+addEventListener('resize',navFade);
+// 고정된 상단 메뉴 높이만큼 비워 두고 입력칸으로 이동합니다
+new ResizeObserver(()=>document.documentElement.style.scrollPaddingTop=innerWidth<1100?document.querySelector('.side').offsetHeight+8+'px':'').observe(document.querySelector('.side'));
+$('webEdit').onclick=()=>{webFold(false);$('web').focus()};
 $('copyBody').onclick=copyBody;
 $('copySubj').onclick=async()=>toast(await put('subj')?'제목을 복사했습니다.':'제목을 선택해 두었습니다. Ctrl+C를 눌러 주세요.');
 $('send').onclick=openApp;$('viaWeb').onclick=viaWeb;$('viaApp').onclick=viaApp;
